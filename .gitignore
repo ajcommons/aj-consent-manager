@@ -1,0 +1,58 @@
+# ── Build output ──────────────────────────────────────────────────────────────
+target/
+*.class
+*.jar
+*.war
+*.ear
+
+# ── IDE ───────────────────────────────────────────────────────────────────────
+.idea/
+*.iml
+.vscode/
+*.code-workspace
+.eclipse/
+.settings/
+.classpath
+.project
+
+# ── Secrets — NEVER commit these ─────────────────────────────────────────────
+.env
+.env.*
+*.env
+application-local.yml
+application-prod.yml
+application-production.yml
+*-secrets.yml
+*-secret.yml
+*.jks
+*.p12
+*.pfx
+*.pem
+*.key
+*.crt
+*.cer
+*.jwk
+*.jwks
+
+# ── Spring Boot local overrides ───────────────────────────────────────────────
+application-local.properties
+application-local.yml
+src/main/resources/application-local.*
+
+# ── Logs ──────────────────────────────────────────────────────────────────────
+*.log
+logs/
+
+# ── OS ────────────────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ── Maven wrapper ─────────────────────────────────────────────────────────────
+.mvn/wrapper/maven-wrapper.jar
+
+# SSH keys — never commit
+*.pem
+*.key
+*.p12
+*.jks

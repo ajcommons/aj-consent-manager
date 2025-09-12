@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/thymeleaf-extras-springsecurity6"
+      th:fragment="page(title, content)">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title th:text="${title} + ' — AJ FHIR Consent'">AJ FHIR Consent</title>
+  <style>
+    /* ── Design tokens ────────────────────────────────────────────────── */
+    :root {
+      --navy:#1B4F8A; --navy-lt:#EBF2FA; --navy-dk:#133A6A;
+      --teal:#0D7A6E; --teal-lt:#E6F4F2;
+      --dark:#0D1F33; --text:#2C5070; --muted:#3D6A8A; --dim:#5A8AA8;
+      --border:#B8D4E8; --border-lt:#DDE8F4;
+      --bg:#F4F7FB; --surface:#fff;
+      --pass:#0A6058; --pass-lt:#E6F4F0;
+      --warn:#854D0E; --warn-lt:#FEF9EC;
+      --danger:#B91C1C; --danger-lt:#FEF2F2;
+      --sans:-apple-system,BlinkMacSystemFont,'Inter','Segoe UI',sans-serif;
+      --mono:'SFMono-Regular',Consolas,monospace;
+      --r:12px; --r-lg:16px; --r-xl:20px;
+    }
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:var(--sans);background:var(--bg);color:var(--dark);min-height:100vh}
+
+    /* ── Nav ─────────────────────────────────────────────────────────── */
+    .nav{background:var(--surface);border-bottom:1.5px solid var(--border);
+         padding:0 1.5rem;height:60px;display:flex;align-items:center;
+         justify-content:space-between;position:sticky;top:0;z-index:100}
+    .nav-brand{display:flex;align-items:center;gap:10px;text-decoration:none}
+    .nav-logo{width:28px;height:28px;background:var(--navy);border-radius:8px;
+              display:flex;align-items:center;justify-content:center;
+              color:#fff;font-size:13px;font-weight:800}
+    .nav-name{font-size:16px;font-weight:800;color:var(--navy);letter-spacing:-.3px}
+    .nav-links{display:flex;align-items:center;gap:8px}
+    .nav-link{font-size:13.5px;font-weight:500;color:var(--muted);text-decoration:none;
+              padding:6px 12px;border-radius:8px;transition:all .12s}
+    .nav-link:hover{background:var(--navy-lt);color:var(--navy)}
+    .nav-link.active{background:var(--navy-lt);color:var(--navy);font-weight:600}
+    .nav-sep{width:1px;height:20px;background:var(--border);margin:0 4px}
+    .nav-role{font-size:11px;font-weight:700;text-transform:uppercase;
+              letter-spacing:.06em;padding:3px 9px;border-radius:20px}
+    .nav-role-admin{background:#EEF2FF;color:#4338CA;border:1px solid rgba(67,56,202,.2)}
+    .nav-role-patient{background:var(--navy-lt);color:var(--navy);border:1px solid rgba(27,79,138,.2)}
+    .nav-logout{font-size:13px;padding:6px 14px;border:1.5px solid var(--border);
+                border-radius:8px;color:var(--muted);text-decoration:none;transition:all .12s}
+    .nav-logout:hover{border-color:var(--danger);color:var(--danger)}
+
+    /* ── Page shell ──────────────────────────────────────────────────── */
+    .page{max-width:960px;margin:0 auto;padding:36px 1.5rem 80px}
+    .page-sm{max-width:640px;margin:0 auto;padding:36px 1.5rem 80px}
+    .page-title{font-size:clamp(1.4rem,3vw,1.9rem);font-weight:800;color:var(--dark);
+                letter-spacing:-.025em;margin-bottom:6px}
+    .page-sub{font-size:15px;color:var(--muted);margin-bottom:28px;line-height:1.6}
+
+    /* ── Cards ───────────────────────────────────────────────────────── */
+    .card{background:var(--surface);border:1.5px solid var(--border);
+          border-radius:var(--r-xl);overflow:hidden}
+    .card-head{padding:18px 24px;display:flex;align-items:center;
+               justify-content:space-between;border-bottom:1.5px solid var(--border);
+               background:var(--bg)}
+    .card-title{font-size:14px;font-weight:700;color:var(--dark)}
+    .card-body{padding:20px 24px}
+    .card+.card{margin-top:14px}
+
+    /* ── Badges ──────────────────────────────────────────────────────── */
+    .badge{display:inline-flex;align-items:center;padding:3px 10px;border-radius:20px;
+           font-size:12px;font-weight:700;gap:4px}
+    .badge-permit,.badge-active,.badge-0{background:var(--pass-lt);color:var(--pass)}
+    .badge-deny,.badge-danger,.badge-4,.badge-8{background:var(--warn-lt);color:var(--warn)}
+    .badge-inactive,.badge-neutral{background:var(--navy-lt);color:var(--navy)}
+    .badge-pending{background:#FEF9C3;color:#713F12;border:1px solid rgba(113,63,18,.15)}
+
+    /* ── Buttons ─────────────────────────────────────────────────────── */
+    .btn{display:inline-flex;align-items:center;gap:7px;padding:10px 20px;
+         border-radius:var(--r);font-size:14px;font-weight:600;
+         cursor:pointer;font-family:var(--sans);text-decoration:none;
+         border:none;transition:all .12s;line-height:1}
+    .btn-primary{background:var(--navy);color:#fff}
+    .btn-primary:hover{background:var(--navy-dk)}
+    .btn-ghost{background:var(--surface);color:var(--muted);
+               border:1.5px solid var(--border)}
+    .btn-ghost:hover{border-color:var(--navy);color:var(--navy)}
+    .btn-danger{background:var(--danger);color:#fff}
+    .btn-danger:hover{background:#991B1B}
+    .btn-sm{padding:7px 14px;font-size:13px}
+
+    /* ── Form elements ───────────────────────────────────────────────── */
+    .field{margin-bottom:18px}
+    .field-label{display:block;font-size:13px;font-weight:600;color:var(--text);margin-bottom:7px}
+    .field-input{width:100%;padding:10px 13px;border:1.5px solid var(--border);
+                 border-radius:var(--r);font-size:14px;font-family:var(--sans);
+                 color:var(--dark);outline:none;transition:border-color .12s}
+    .field-input:focus{border-color:var(--navy)}
+    .field-hint{font-size:12px;color:var(--dim);margin-top:5px}
+
+    /* ── Tables ──────────────────────────────────────────────────────── */
+    .table-wrap{border:1.5px solid var(--border);border-radius:var(--r-xl);overflow:hidden}
+    table{width:100%;border-collapse:collapse;font-size:13.5px}
+    th{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;
+       color:var(--muted);padding:11px 16px;border-bottom:1.5px solid var(--border);
+       background:var(--bg);text-align:left}
+    td{padding:11px 16px;border-bottom:1px solid var(--border-lt);color:var(--text)}
+    tr:last-child td{border-bottom:none}
+    tr:hover td{background:var(--navy-lt)}
+    .mono{font-family:var(--mono);font-size:12.5px}
+
+    /* ── Alerts ──────────────────────────────────────────────────────── */
+    .alert{padding:12px 16px;border-radius:var(--r);font-size:14px;
+           display:flex;align-items:flex-start;gap:10px;margin-bottom:20px}
+    .alert-success{background:var(--pass-lt);color:var(--pass);border:1px solid rgba(10,96,80,.2)}
+    .alert-warn{background:var(--warn-lt);color:var(--warn);border:1px solid rgba(133,77,14,.2)}
+    .alert-info{background:var(--navy-lt);color:var(--navy);border:1px solid rgba(27,79,138,.2)}
+    .alert-danger{background:var(--danger-lt);color:var(--danger);border:1px solid rgba(185,28,28,.2)}
+
+    /* ── Tag row ─────────────────────────────────────────────────────── */
+    .tags{display:flex;flex-wrap:wrap;gap:5px}
+    .tag{font-size:12px;font-weight:600;padding:3px 10px;border-radius:20px;
+         background:var(--navy-lt);color:var(--navy);border:1px solid rgba(27,79,138,.15)}
+
+    /* ── Empty state ─────────────────────────────────────────────────── */
+    .empty{text-align:center;padding:48px 24px;color:var(--dim)}
+    .empty-icon{font-size:32px;margin-bottom:12px}
+    .empty h3{font-size:18px;color:var(--muted);margin-bottom:6px}
+    .empty p{font-size:14px;line-height:1.6}
+  </style>
+</head>
+<body>
+
+<!-- Nav -->
+<nav class="nav">
+  <a th:href="@{/consent/portal}" class="nav-brand">
+    <div class="nav-logo">AJ</div>
+    <span class="nav-name">Consent</span>
+  </a>
+  <div class="nav-links">
+    <!-- Patient links -->
+    <a th:href="@{/consent/portal}" class="nav-link"
+       sec:authorize="isAuthenticated()">My Consents</a>
+    <a th:href="@{/consent/portal/history}" class="nav-link"
+       sec:authorize="isAuthenticated()">History</a>
+
+    <!-- Admin/clinician links -->
+    <a th:href="@{/consent/admin}" class="nav-link"
+       sec:authorize="hasRole('ADMIN')">Admin</a>
+    <a th:href="@{/consent/admin/break-glass}" class="nav-link"
+       sec:authorize="hasRole('ADMIN')">Break-Glass</a>
+
+    <div class="nav-sep" sec:authorize="isAuthenticated()"></div>
+    <span class="nav-role nav-role-admin"
+          sec:authorize="hasRole('ADMIN')">Admin</span>
+    <span class="nav-role nav-role-patient"
+          sec:authorize="!hasRole('ADMIN') and isAuthenticated()">Patient</span>
+    <a th:href="@{/logout}" class="nav-logout"
+       sec:authorize="isAuthenticated()">Sign out</a>
+    <a th:href="@{/login}" class="btn btn-primary btn-sm"
+       sec:authorize="!isAuthenticated()">Sign in</a>
+  </div>
+</nav>
+
+<!-- Page content -->
+<div th:replace="${content}"></div>
+
+</body>
+</html>

@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Grant access — AJ FHIR Platform</title>
+  <style>
+    :root{--navy:#1B4F8A;--navy-lt:#EBF2FA;--teal:#0D7A6E;--dark:#0D1F33;
+          --text:#2C5070;--muted:#3D6A8A;--dim:#5A8AA8;--border:#B8D4E8;
+          --border-lt:#DDE8F4;--bg:#F4F7FB;--surface:#fff;
+          --pass:#0A6058;--pass-lt:#E6F4F0;--warn:#854D0E;--warn-lt:#FEF9EC;
+          --sans:-apple-system,BlinkMacSystemFont,'Inter','Segoe UI',sans-serif;--r:12px;--r-xl:20px}
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:var(--sans);background:var(--bg);color:var(--dark);min-height:100vh}
+    .nav{background:var(--surface);border-bottom:1.5px solid var(--border);
+         padding:0 2rem;height:60px;display:flex;align-items:center;justify-content:space-between}
+    .nav-brand{font-size:17px;font-weight:800;color:var(--navy);letter-spacing:-.5px}
+    .nav-back{font-size:13px;color:var(--muted);text-decoration:none;display:flex;align-items:center;gap:5px}
+    .nav-back:hover{color:var(--navy)}
+    .page{max-width:680px;margin:0 auto;padding:40px 1.5rem 80px}
+    .page-title{font-size:1.75rem;font-weight:800;color:var(--dark);letter-spacing:-.025em;margin-bottom:6px}
+    .page-sub{font-size:15px;color:var(--muted);margin-bottom:32px;line-height:1.5}
+    .flash-error{padding:12px 16px;background:#FEF2F2;border:1.5px solid rgba(185,28,28,.2);
+                 border-radius:var(--r);color:#B91C1C;font-size:14px;margin-bottom:20px}
+    .card{background:var(--surface);border:1.5px solid var(--border);border-radius:var(--r-xl);padding:28px 28px}
+    .field{margin-bottom:22px}
+    .label{display:block;font-size:14px;font-weight:600;color:var(--text);margin-bottom:6px}
+    .label-hint{font-size:12px;font-weight:400;color:var(--dim);margin-left:6px}
+    .input{width:100%;padding:10px 13px;border:1.5px solid var(--border);border-radius:var(--r);
+           font-size:14px;color:var(--dark);background:var(--surface);outline:none;transition:border .12s}
+    .input:focus{border-color:var(--navy)}
+    .resource-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
+    .resource-check{display:flex;align-items:center;gap:8px;padding:9px 12px;
+                    border:1.5px solid var(--border);border-radius:10px;cursor:pointer;
+                    transition:border-color .12s,background .12s;user-select:none}
+    .resource-check:hover{border-color:var(--navy);background:var(--navy-lt)}
+    .resource-check input[type=checkbox]{width:15px;height:15px;accent-color:var(--navy);cursor:pointer}
+    .resource-check span{font-size:13px;font-weight:500;color:var(--text)}
+    .select-row{display:flex;gap:10px;margin-bottom:10px}
+    .select-btn{font-size:12px;color:var(--navy);background:none;border:none;padding:0;cursor:pointer;
+                text-decoration:underline}
+    .note-area{width:100%;padding:10px 13px;border:1.5px solid var(--border);border-radius:var(--r);
+               font-size:14px;color:var(--dark);resize:vertical;min-height:80px;outline:none;
+               font-family:var(--sans);transition:border .12s}
+    .note-area:focus{border-color:var(--navy)}
+    .info-box{background:var(--navy-lt);border:1.5px solid rgba(27,79,138,.15);border-radius:var(--r);
+              padding:12px 14px;font-size:13px;color:var(--text);line-height:1.5;margin-bottom:22px}
+    .btn-row{display:flex;gap:10px;margin-top:28px}
+    .btn-primary{padding:11px 24px;background:var(--navy);color:#fff;border:none;border-radius:10px;
+                 font-size:14px;font-weight:600;cursor:pointer;transition:background .12s}
+    .btn-primary:hover{background:#133A6A}
+    .btn-cancel{padding:11px 20px;background:none;color:var(--muted);border:1.5px solid var(--border);
+                border-radius:10px;font-size:14px;font-weight:500;cursor:pointer;text-decoration:none;
+                display:inline-flex;align-items:center;transition:border-color .12s}
+    .btn-cancel:hover{border-color:var(--navy);color:var(--navy)}
+  </style>
+</head>
+<body>
+<nav class="nav">
+  <div class="nav-brand">AJ FHIR · My Consents</div>
+  <a th:href="@{/consent/portal}" class="nav-back">← Back to dashboard</a>
+</nav>
+<div class="page">
+  <h1 class="page-title">Grant access to your health data</h1>
+  <p class="page-sub">Choose which application can access your records, what data they can see, and for how long.</p>
+
+  <div class="flash-error" th:if="${errorMessage}" th:text="${errorMessage}"></div>
+
+  <div class="card">
+    <form method="post" th:action="@{/consent/portal/grant}">
+      <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+
+      <!-- Application name -->
+      <div class="field">
+        <label class="label" for="actorReference">
+          Application name <span class="label-hint">— the app requesting access</span>
+        </label>
+        <input class="input" type="text" id="actorReference" name="actorReference"
+               placeholder="e.g. my-health-app" autocomplete="off" required/>
+      </div>
+
+      <!-- What data -->
+      <div class="field">
+        <label class="label">
+          Data they can access <span class="label-hint">— leave all unchecked for all data</span>
+        </label>
+        <div class="select-row">
+          <button type="button" class="select-btn"
+                  onclick="document.querySelectorAll('.rc-cb').forEach(c=>c.checked=true)">Select all</button>
+          <button type="button" class="select-btn"
+                  onclick="document.querySelectorAll('.rc-cb').forEach(c=>c.checked=false)">Clear</button>
+        </div>
+        <div class="resource-grid">
+          <label class="resource-check" th:each="rc : ${grantableResources}">
+            <input type="checkbox" class="rc-cb" name="resourceClasses" th:value="${rc}"/>
+            <span th:text="${rc}">Observation</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Until when -->
+      <div class="field">
+        <label class="label" for="periodEnd">
+          Access expires <span class="label-hint">— leave blank for no expiry</span>
+        </label>
+        <input class="input" type="date" id="periodEnd" name="periodEnd"
+               th:value="${defaultPeriodEnd}" style="max-width:220px"/>
+      </div>
+
+      <!-- Note -->
+      <div class="field">
+        <label class="label" for="note">Note <span class="label-hint">— optional</span></label>
+        <!-- BUG-1 FIX: maxlength aligned with server-side 1024-char DB column limit. -->
+<textarea class="note-area" id="note" name="note" maxlength="1024"
+                  placeholder="Why you are granting this access (for your records)"></textarea>
+      </div>
+
+      <div class="info-box">
+        By granting access you allow this application to read the selected health data for the
+        chosen period. You can revoke access at any time from your dashboard.
+        Your data will not be shared beyond what you select here.
+      </div>
+
+      <div class="btn-row">
+        <button class="btn-primary" type="submit">Grant access</button>
+        <a th:href="@{/consent/portal}" class="btn-cancel">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+</body>
+</html>

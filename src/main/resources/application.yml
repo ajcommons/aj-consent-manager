@@ -1,0 +1,275 @@
+spring:
+  application:
+    name: ajfhir-consent-manager
+
+  datasource:
+    url:      ${DB_URL:jdbc:postgresql://localhost:5432/ajfhir_consent}
+    username: ${DB_USER:ajfhir}
+    # DB_PASS is REQUIRED — no default to prevent accidental weak-password deployments
+    password: ${DB_PASS}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size:    10
+      minimum-idle:         2
+      connection-timeout:   30000
+      idle-timeout:         600000
+      max-lifetime:         1800000
+      pool-name:            ajfhir-consent-pool
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        format_sql: false
+    show-sql: false
+
+  flyway:
+    enabled:             true
+    locations:           classpath:db/migration
+    baseline-on-migrate: false
+    # BLOCK-3: Exclude sandbox seed from production deployments.
+    # V3 contains synthetic test data only — exclude in production (default).
+    # Remove this exclusion only in dev/sandbox environments.
+    excluded-migrations: ${FLYWAY_EXCLUDE_MIGRATIONS:V3__sandbox_seed_data}
+
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # JWKS endpoint — Spring Security uses this to validate Bearer tokens
+          # on /fhir/** and /api/** BEFORE the HAPI interceptor runs.
+          #
+          # IMPORTANT: Set this to the same value as consent-manager.jwks-uri.
+          # Both Spring Security and the Nimbus-based TokenClaimsExtractor need
+          # to trust the same JWKS endpoint. Using different values will cause
+          # one layer to accept tokens the other rejects, or vice versa.
+          #
+          # The two-layer design is intentional: Spring Security enforces
+          # authentication (is this a valid signed token?), while the HAPI
+          # interceptor enforces consent (does this patient's consent permit
+          # this specific resource access?). Each layer has a different job.
+          #
+          # Examples:
+          #   ajfhir.org platform: http://localhost:9000/oauth2/jwks
+          #   Epic:                https://fhir.epic.com/interconnect-fhir-oauth/.well-known/jwks
+          #   Cerner:              https://authorization.cerner.com/tenants/{tenant}/oauth2/.well-known/jwks
+  #                        Note: Cerner iss claim = .../tenants/{tenant}/oidc (different path)
+          #   Keycloak:            https://{server}/realms/{realm}/protocol/openid-connect/certs
+          jwk-set-uri: ${AUTH_SERVER_JWKS_URI}
+
+      # ── OAuth2 Client — patient portal OIDC login ──────────────────────────
+      # The portal login page references /oauth2/authorization/smart-auth-server.
+      # The registration ID 'smart-auth-server' must match exactly.
+      #
+      # Condition 2 FIX: This block was missing — without it, the portal login
+      # throws NoSuchBeanDefinitionException (no OAuth2ClientRegistrationRepository).
+      #
+      # Supported provider examples:
+      #   ajfhir.org:  issuer-uri: http://localhost:9000
+      #   Keycloak:    issuer-uri: https://{host}/realms/{realm}
+      #   Epic:        issuer-uri: https://fhir.epic.com/interconnect-fhir-oauth
+      # Leave these as ${VAR:} to keep portal disabled if vars not set.
+      # Set PORTAL_CLIENT_ID and PORTAL_CLIENT_SECRET in your .env file.
+      client:
+        registration:
+          smart-auth-server:
+            client-id:     ${PORTAL_CLIENT_ID:consent-manager-portal}
+            client-secret: ${PORTAL_CLIENT_SECRET:}
+            scope:
+              - openid
+              - profile
+              - patient/*.rs
+            authorization-grant-type: authorization_code
+            redirect-uri: "{baseUrl}/login/oauth2/code/{registrationId}"
+        provider:
+          smart-auth-server:
+            # Set to your auth server's OpenID Connect discovery URL.
+            # Spring auto-discovers authorize-uri, token-uri, jwks-uri from this.
+            issuer-uri: ${PORTAL_ISSUER_URI:http://localhost:9000}
+
+  thymeleaf:
+    prefix:   classpath:/templates/
+    suffix:   .html
+    encoding: UTF-8
+    cache:    true
+
+  task:
+    execution:
+      # BUG-3 FIX: This config applies to Spring's DEFAULT @Async executor
+      # (when no named executor is specified). It does NOT affect
+      # 'consentAsyncExecutor' which is a named bean configured programmatically
+      # in ConsentManagerConfig. Keeping these values here for documentation
+      # purposes only — they have no effect on consent audit/sync/webhook threads.
+      # The actual consentAsyncExecutor pool is: core=4, max=16, queue=200.
+      pool:
+        core-size:      4
+        max-size:       16
+        queue-capacity: 200
+
+# ── Consent Manager ──────────────────────────────────────────────────────────
+consent-manager:
+  fhir-base-url:         ${FHIR_BASE_URL:http://localhost:8080/fhir}
+  fhir-service-token:    ${FHIR_SERVICE_TOKEN:}
+
+  # ── JWT key source (pick ONE) ───────────────────────────────────────────
+  # Option A — dynamic JWKS URI (recommended; handles key rotation automatically)
+  # For Epic: https://fhir.epic.com/interconnect-fhir-oauth/.well-known/jwks
+  jwks-uri:              ${CONSENT_JWKS_URI:}
+
+  # Option B — static JWK JSON string (ajfhir.org platform dev/test)
+  rsa-public-key-jwk:    ${RSA_PUBLIC_KEY_JWK:}
+
+  # Option C — path to JWK file
+  rsa-public-key-path:   ${RSA_PUBLIC_KEY_PATH:}
+
+  # ── JWT claim mapping (auth-server-specific) ────────────────────────────
+  # ajfhir.org platform: patient-claim-name=patient, actor-claim-name=client_id
+  # Epic:             patient-claim-name=  (not in JWT — extracted from URL)
+  #                   actor-claim-name=    (not in JWT — use aud[0] fallback)
+  patient-claim-name:    ${CONSENT_PATIENT_CLAIM:patient}
+  actor-claim-name:      ${CONSENT_ACTOR_CLAIM:client_id}
+
+  # ── JWT validation ──────────────────────────────────────────────────────
+  # ajfhir.org platform: http://localhost:9000
+  # Epic:             https://fhir.epic.com/interconnect-fhir-oauth
+  expected-issuer:       ${JWT_EXPECTED_ISSUER:}
+  # Epic: set to your OAuth2 client_id (Epic sets aud = client_id)
+  expected-audience:     ${JWT_EXPECTED_AUDIENCE:}
+
+  # ── CE Feature: Multi-issuer ─────────────────────────────────────────────
+  # Add additional trusted JWT issuers (e.g. Epic sandbox + local Keycloak).
+  # Each entry is accepted as a valid iss claim in addition to expected-issuer.
+  # trusted-issuers:
+  #   - http://localhost:9000
+  # trusted-issuer-jwks-uris:
+  #   - http://localhost:9000/oauth2/jwks
+
+  # ── CE Feature: Opaque token introspection (RFC 7662) ────────────────────
+  # Uncomment when your EHR issues non-JWT (opaque) access tokens.
+  # introspection-uri:           ${INTROSPECTION_URI:}
+  # introspection-client-id:     ${INTROSPECTION_CLIENT_ID:}
+  # introspection-client-secret: ${INTROSPECTION_CLIENT_SECRET:}
+
+  # ── CE Feature: Consent decision webhooks ────────────────────────────────
+  # POST fired async to each URL on consent.created / updated / revoked.
+  # webhook-urls:
+  #   - https://yourapp.example.com/hooks/consent
+  # webhook-timeout-seconds: 5
+
+  # ── Platform auth server bridge ─────────────────────────────────────────
+  # platform-auth-server-enabled is not used in the Community Edition
+  # (SmartConsentCustomizer and OAuth2 consent screen are Enterprise features)
+  platform-auth-server-enabled: false
+
+  # ── Policy defaults ─────────────────────────────────────────────────────
+  default-policy:             deny
+  consent-screen-enabled:     false
+  portal-path:                /consent/portal
+  regulatory-basis:           "GDPR Art.9 · HTI-1/TEFCA · SMART App Launch v2.2"
+  # ── CORS ─────────────────────────────────────────────────────────────────────
+  # Allowed origins for the FHIR servlet.
+  #
+  # IMPORTANT — List<String> binding with environment variables:
+  # A comma-separated env var (CORS_ALLOWED_ORIGINS=https://a.com,https://b.com)
+  # binds as a single-element list ["https://a.com,https://b.com"] — Spring does
+  # NOT split on commas for List<String> from env vars. For multiple origins, use
+  # YAML list syntax in application.yml instead:
+  #
+  #   consent-manager:
+  #     cors-allowed-origins:
+  #       - https://myapp.example.com
+  #       - https://portal.example.com
+  #
+  # For a single origin, the env var form is fine:
+  #   CORS_ALLOWED_ORIGINS=https://myapp.example.com
+  cors-allowed-origins: ${CORS_ALLOWED_ORIGINS:}
+  default-consent-period-days: 365
+
+# ── Server ───────────────────────────────────────────────────────────────────
+server:
+  port: 8082
+  servlet:
+    context-path: /
+
+# ── Actuator ─────────────────────────────────────────────────────────────────
+management:
+  endpoints:
+    web:
+      exposure:
+        # 'info' exposes app name/version — removed from public exposure
+        # 'metrics' restricted to ADMIN via actuatorSecurity filter chain
+        include: health,metrics
+  endpoint:
+    health:
+      show-details: when-authorized
+
+# ── Logging ──────────────────────────────────────────────────────────────────
+logging:
+  level:
+    com.ajfhir.consent:              INFO
+    # SECURITY: interceptor logs at WARN only — avoid logging PHI (patient IDs) at DEBUG
+    # Override to DEBUG in dev with: LOGGING_LEVEL_COM_AJFHIR_CONSENT_INTERCEPTOR=DEBUG
+    com.ajfhir.consent.interceptor:  WARN
+    com.ajfhir.consent.audit:        INFO
+    ca.uhn.fhir:                     WARN
+    org.springframework.security:    WARN
+    org.hibernate.SQL:               WARN
+
+---
+# ── Test profile ─────────────────────────────────────────────────────────────
+# SEC-4 FIX: merged into a single spring: block (was two blocks — duplicate key bug)
+spring:
+  config:
+    activate:
+      on-profile: test
+
+  datasource:
+    url:      jdbc:h2:mem:consent_test;DB_CLOSE_DELAY=-1;MODE=PostgreSQL
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.H2Dialect
+
+  flyway:
+    enabled: false
+
+  security:
+    oauth2:
+      client:
+        registration:
+          smart-auth-server:
+            client-id: test-portal-client
+            client-secret: test-secret
+            scope: openid
+            authorization-grant-type: authorization_code
+            redirect-uri: '{baseUrl}/login/oauth2/code/{registrationId}'
+        provider:
+          smart-auth-server:
+            issuer-uri: http://localhost:9000
+            authorization-uri: http://localhost:9000/oauth2/authorize
+            token-uri: http://localhost:9000/oauth2/token
+            jwk-set-uri: http://localhost:9000/oauth2/jwks
+
+  thymeleaf:
+    cache: false
+
+consent-manager:
+  fhir-base-url:                  http://localhost:8090/fhir
+  fhir-service-token:             test-service-token
+  jwks-uri:                       ""
+  rsa-public-key-jwk:             ""
+  patient-claim-name:             patient
+  actor-claim-name:               client_id
+  default-policy:                 deny
+  consent-screen-enabled:         false
+  platform-auth-server-enabled:   false
+  expected-issuer:                ""
+  expected-audience:              ""

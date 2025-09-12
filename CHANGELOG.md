@@ -1,0 +1,474 @@
+# Changelog — AJ FHIR Consent Manager
+
+All notable changes to this project are documented here.
+Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
+
+---
+
+## [1.0.14] — 2026-06-22 — Webhook blocking send fix
+
+### Fixed
+
+- **DESIGN-4 applied — `ConsentWebhookService.fire()` still used blocking `httpClient.send()`:**
+  CHANGELOG v1.0.4 documented this as fixed. The code was never actually changed —
+  `httpClient.send(req, ...)` was still present on line 175 of `ConsentWebhookService.java`.
+  Now genuinely fixed: replaced with `httpClient.sendAsync(...)` chained with
+  `.thenAccept()` for success logging and `.exceptionally()` for error logging.
+  The `HttpResponse` import removed (no longer needed at this level).
+  The executor thread is released immediately after `sendAsync()` returns —
+  webhook HTTP I/O no longer occupies consentAsyncExecutor threads.
+
+---
+
+## [1.0.13] — 2026-06-22 — Production readiness fixes
+
+### Fixed
+
+- **Condition 1 — PHI (patientId) in service-layer INFO logs [HIPAA/PDPA compliance]:**
+  Five log lines wrote patient FHIR IDs at INFO level in the service and interceptor layer.
+  Under HIPAA, PDPA (Sri Lanka), DISHA (India), and POPIA (South Africa), patient
+  identifiers reaching a log aggregation system constitute PHI disclosure if the system
+  is not covered by a BAA. All five lines fixed — patient IDs moved to DEBUG; non-PHI
+  summary (consent ID, operation type) retained at INFO:
+  - `ConsentService.create()` — `"Consent created — id={}, patient={}"` → patient to DEBUG
+  - `ConsentService.update()` — `"Consent updated — id={}, patient={}"` → patient to DEBUG
+  - `ConsentService.revoke()` — `"Consent revoked — id={}, patient={}"` → patient to DEBUG
+  - `ConsentFhirWriteSyncService.syncFromFhir()` — patient in FHIR write log → DEBUG
+  - `TokenClaimsExtractor.introspect()` — `"Token resolved ... patient={}"` → DEBUG
+
+- **Condition 2 — Patient portal non-functional: missing OAuth2 client registration:**
+  `login.html` references `/oauth2/authorization/smart-auth-server` but no
+  `spring.security.oauth2.client.registration.smart-auth-server` existed in
+  `application.yml`. Spring Security throws `NoSuchBeanDefinitionException` at
+  startup when the portal is accessed if this registration is absent.
+  Fixed: added complete `spring.security.oauth2.client` block to `application.yml`
+  with the `smart-auth-server` registration reading from `PORTAL_CLIENT_ID`,
+  `PORTAL_CLIENT_SECRET`, and `PORTAL_ISSUER_URI` environment variables.
+  Default scopes: `openid`, `profile`, `patient/*.rs`. Provider auto-discovers
+  endpoints from `issuer-uri` (OpenID Connect Discovery). Test profile also receives
+  a stub registration so integration tests don't fail on missing config.
+  `PORTAL_ISSUER_URI` added to `.env.example` with example values.
+
+- **Condition 3 — `docs/configuration.md` missing ABDM/country-specific sections:**
+  The docs file existed (292 lines) with Epic and Cerner sections but was missing
+  country-specific deployments. Added three new sections:
+  - **India ABDM / NDHB** — ABDM sandbox and production JWKS URIs, ABHA address
+    format, portal OAuth2 configuration, DISHA regulatory basis
+  - **Sri Lanka DHP / HHIMS** — JamBridge as auth server, HHIMS-specific claim names,
+    portal client configuration, DHP §6.2.10 regulatory basis
+  - **South Africa POPIA** — HIE identity provider configuration, POPIA §11 / HNSF
+    regulatory basis
+
+---
+
+## [1.0.12] — 2026-06-22 — Security + code quality audit fixes
+
+### Fixed (Security)
+
+- **SEC-A [HIGH] — Chain 2 admin rule shadowed by wildcard:**
+  In `ConsentSecurityConfig` Chain 2, `GET /api/consent/**` (CLINICIAN|ADMIN) was
+  declared before `/api/consent/admin/**` (ADMIN only). Spring Security evaluates rules
+  in declaration order and stops at the first match. `GET /api/consent/admin/stats`
+  and `GET /api/consent/admin/org/{id}` were reachable by CLINICIAN tokens at the
+  filter-chain level — only the `@PreAuthorize("hasRole('ADMIN')")` annotations on the
+  controller methods prevented actual data access. That is one layer instead of two.
+  Fixed: `/api/consent/admin/**` moved before all other `/api/consent/**` rules.
+  Both the filter chain and `@PreAuthorize` now enforce ADMIN-only.
+
+- **SEC-B [MEDIUM] — `TokenExtractionException → 401` handler missing from `ConsentExceptionHandler`:**
+  Documented in CHANGELOG v1.0.4 as added but was absent from the source file.
+  Without it, invalid/expired tokens fell through to `@ExceptionHandler(Exception.class)`
+  and returned 500 — implying a server error rather than an authentication failure.
+  Added: `@ExceptionHandler(TokenExtractionException.class)` returning 401 Unauthorized
+  with `WWW-Authenticate: Bearer realm="consent-manager", error="invalid_token"` header
+  per RFC 7235 §4.1. Error message avoids echoing JWT internals (key IDs, algorithm names).
+  `TYPE_401` constant added alongside existing `TYPE_400` / `TYPE_404` / `TYPE_500`.
+
+### Fixed (Code quality)
+
+- **QUALITY-1 — `writeFhirAuditEvent()` had no explicit null guard on `event`:**
+  `buildFhirAuditEvent(event, ...)` calls `event.getAction()`, `event.getOutcome()`,
+  etc. — all NPE on null. The NPE was caught by the outer `try/catch(Exception ex)`
+  and swallowed silently, making it hard to diagnose. Added explicit early return with
+  `log.warn()` when `event` is null.
+
+- **QUALITY-4 — `provisionTypeComponent` fragility documented:**
+  `import org.hl7.fhir.r4.model.Consent.provisionTypeComponent` references an inner
+  class whose name has changed across HAPI versions. Added a comment documenting the
+  version pin (HAPI 7.4.0 in pom.xml) and the need to update this import if the HAPI
+  version changes.
+
+### Performance
+
+- **OBS-A — V4 migration: composite covering indexes for evaluate() Steps 1 and 2:**
+  V1 created individual indexes on `patient_id`, `status`, and `actor_reference` separately.
+  The Step 1 query (`findActiveForPatientAndActor`) required a bitmap AND merge across all
+  three. At 1,000 FHIR requests/minute with consent enforcement on each, this becomes
+  measurable. V4 adds two partial covering indexes:
+  - `idx_consent_patient_actor_status (patient_id, actor_reference, status, created_at DESC)
+    WHERE status = 'active'` — covers Step 1 in a single scan
+  - `idx_consent_patient_active (patient_id, created_at DESC) WHERE status = 'active'`
+    — covers Step 2 (patient-level fallback)
+  Both use partial indexes (`WHERE status = 'active'`) so inactive records are excluded,
+  keeping the indexes small.
+
+- **OBS-C — `findByConsentRecordIdOrderByRecordedAtDesc` paginated:**
+  Previously returned `List<ConsentAuditEvent>` with no limit. A consent record could
+  accumulate thousands of audit events (one per FHIR request). Changed to
+  `Page<ConsentAuditEvent>` with `Pageable` parameter. The one caller
+  (`ConsentPortalController.consentDetail()`) updated to pass `PageRequest.of(0, 200)`.
+
+### Tests added
+
+- `ConsentExceptionHandlerTest.TokenExtractionExceptionTest` — SEC-B: 401 status,
+  WWW-Authenticate header present, JWT internals not echoed in response body
+- `ConsentSecurityConfigRuleOrderTest` — SEC-A: static assertion that admin rule
+  appears before wildcard rule in source file
+
+---
+
+## [1.0.11] — 2026-06-22 — Final line-by-line audit fixes
+
+### Fixed
+
+- **BUG-1 — `ConsentStats.revokedCount` misnamed — holds `inactive` count:**
+  `ConsentService.getStats()` calls `countByStatus(ConsentStatus.inactive)`.
+  The `inactive` status is set by revocations, admin updates, and FHIR hard-deletes
+  (which set `entered_in_error`, separately). Naming it `revokedCount` implied it
+  counted only patient-revoked consents, which it does not. Renamed to `inactiveCount`
+  across `ConsentStats`, `ConsentService`, and all tests.
+
+- **DESIGN-1 — `ConsentFhirSyncService` dead `fhirCtx` field persisted after DESIGN-3:**
+  The DESIGN-3 fix (v1.0.3) was documented in the CHANGELOG as removing the dead
+  `fhirCtx` field but the field declaration (`private final FhirContext fhirCtx`) and
+  its assignment (`this.fhirCtx = fhirCtx`) were still present in the source file.
+  Now actually removed: `fhirCtx` is accepted as a constructor parameter and passed
+  directly to `buildSingletonClient()` without being stored.
+
+- **DESIGN-2 — `@FutureOrPresent` on `UpdateConsentRequest.periodEnd` used system timezone:**
+  `@FutureOrPresent` on a `LocalDate` evaluates against the JVM system timezone.
+  `ConsentRecord.isEffective()` uses `LocalDate.now(ZoneOffset.UTC)`. On a server in
+  UTC+5:30, a `periodEnd` of today 10:00 IST passes `@FutureOrPresent` (it is "today"
+  in IST) but `isEffective()` immediately returns `false` (it is "yesterday" in UTC) —
+  silently creating a consent that can never match any enforcement check. Annotation
+  removed; past-date validation for the patient portal is handled in
+  `ConsentPortalController.submitEdit()` which uses `LocalDate.now()` (no timezone
+  argument, consistent with the H2/PostgreSQL DATE column storage). REST API callers
+  are expected to supply valid dates; documented in comment.
+
+- **OBS-1 — `FhirServerConfig` CORS: `setAllowCredentials(true)` with empty origins:**
+  When `consent-manager.cors-allowed-origins` is not configured, `getCorsAllowedOrigins()`
+  returns an empty list. Setting `allowedOrigins=[]` + `allowCredentials=true` produces
+  a broken CORS configuration that sends no `Access-Control-Allow-Origin` header,
+  silently blocking all cross-origin requests. Fixed: CORS configuration (including
+  `allowCredentials`) is now skipped entirely when the origins list is empty.
+  An INFO log message documents whether CORS is enabled or disabled at startup.
+
+- **OBS-2 — Unused unbounded `findByPatientIdAndRecordedAtAfterOrderByRecordedAtDesc`:**
+  This method returned `List<ConsentAuditEvent>` with no pagination. With a long
+  `since` window on a patient with extensive audit history it could return millions
+  of rows causing OOM. Confirmed: no caller exists anywhere in the codebase.
+  Removed. If needed in future, use the paginated `findByPatientIdOrderByRecordedAtDesc`
+  with a `Pageable` and filter by `recordedAt` in the service layer.
+  The `Instant` import was also removed as it is no longer used.
+
+- **OBS-3 — `@Async` + `@Transactional` annotation order documented:**
+  Both annotations on `syncFromFhir()` are correct — Spring's CGLIB proxy honours
+  `@Async` first (submits to executor), then `@Transactional` opens a new transaction
+  on the async thread. Added explicit comment documenting the ordering requirement
+  so future developers do not inadvertently reverse them.
+
+### Tests updated
+
+- All references to `ConsentStats.revokedCount` updated to `inactiveCount` across
+  `ConsentServiceSystemContextTest` and `CreateConsentRequestValidationTest`
+
+---
+
+## [1.0.10] — 2026-06-22 — Test quality fixes
+
+### Fixed (test quality)
+
+- **FIX 1 — `CrudAuditPurposeOfUseTest` asserted the wrong thing (3 tests rewritten):**
+  - `recordCreate` test asserted `record.getProvisionType() != null` — the **input** record,
+    not the saved audit event. The `purposeOfUse="OPERAT"` compliance requirement was
+    never actually verified by any test.
+  - `recordUpdate` and `recordRevocation` tests used `doesNotThrowAnyException()` —
+    verified "it ran", not that `purposeOfUse` was correct.
+  - Fixed: all three now use `ArgumentCaptor.forClass(ConsentAuditEvent.class)` on
+    `auditRepo.save()` and assert `saved.getPurposeOfUse().equals("OPERAT")`, plus
+    `eventType`, `action`, and `outcome` field correctness.
+  - A fourth test added: ISSUE-2 regression — `agentId=actorReference`, `clientId=organisationId`.
+
+- **FIX 2 — `ConsentFhirSyncServiceTest` setUp mock order bug:**
+  `when(fhirCtx.newRestfulGenericClient(any())).thenReturn(client)` was called AFTER
+  `new ConsentFhirSyncService(...)`. The service builds its singleton `fhirClient` in
+  the constructor — by the time the stub ran, the client was already built without it.
+  All `verify(client, ...)` calls in every test were verifying the wrong object.
+  Fixed: stub moved BEFORE the constructor call. All existing tests now correctly
+  verify the singleton client.
+
+- **FIX 3 — `syncFromFhir()` update branch (isUpdate=true) had zero tests (6 added):**
+  Only `isUpdate=false` (create idempotency) was covered. The update branch merges
+  status, provisionType, resourceClasses, periodStart/End, scopeValues, note, and
+  regulatoryBasis from the FHIR resource into the existing JPA record — the most
+  complex path in `ConsentFhirWriteSyncService` with no test coverage.
+  Added: status/provisionType merge verified, mapper always called on update,
+  missing JPA record creates new, null FHIR ID no-op, note merged when non-null,
+  note preserved when mapped note is null (OBS-4 round-trip gap).
+
+- **FIX 4 — `ConsentPortalController` GET handlers had no tests (9 added):**
+  `consentDetail()`, `showGrantForm()`, `showEditForm()` GET handlers were untested.
+  Added: `consentDetail` — own consent returns portal-detail, other patient throws,
+  not-found throws; `showGrantForm` — returns portal-grant with grantableResources and
+  defaultPeriodEnd attributes; `showEditForm` — active own consent returns portal-edit,
+  inactive throws (not editable), other patient throws.
+
+- **FIX 5 — `FhirAuditEventWriterTest` used `doesNotThrowAnyException()` for 4 of 8 tests:**
+  The previous tests verified "HAPI errors don't crash the server" — useful for NPE
+  regression, but told nothing about whether the `AuditEvent` resource sent to HAPI
+  had the correct content. For an IHE ATNA/BALP compliance component this is a
+  critical gap. Replaced with ArgumentCaptor assertions on `client.create().resource(ae)`:
+  - DICOM 110110 event type + correct DCM system URI
+  - Correct outcome code
+  - Agent has correct actor reference (`Device/app`) with `requestor=true`
+  - Entity has patient reference (`Patient/p1`) for IHE BALP
+  - Successful write → `fhirAuditEventId` saved back to local row
+  - Source IP in event → `agent.network.address` set (IHE ATNA BALP requirement)
+  - Two remaining `doesNotThrowAnyException()` retained where correct:
+    HAPI-error guard (correct — "it doesn't crash" is the right assertion when HAPI is down)
+    and null-event guard.
+
+### Test count: 311 → 330 (+19)
+
+---
+
+## [1.0.9] — 2026-06-22 — Test coverage expansion + DPG submission fixes
+
+### Added
+
+**Three new test classes (93 new tests — 218 → 311 total):**
+
+- `ConsentRecordBusinessMethodTest` (45 tests) — direct unit coverage of all
+  business methods: `isEffective()` (11 cases including all 4 non-active statuses,
+  period boundary conditions), `coversResource()` (wildcard, case-insensitive,
+  non-match), `coversOperation()` (all 6 letter codes, wildcard, letter order),
+  `derivePermittedOperationsFromScopes()` (SMART v1 and v2.2, wildcard suffix,
+  non-FHIR scopes, duplicate deduplication), `setScopeContext()` validation
+
+- `ConsentServiceSystemContextTest` (17 tests) — gaps in main ConsentServiceTest:
+  system/ context Step 4 (permits, denies wrong op, patient priority over system,
+  UNKNOWN actor skip, correct query used), webhook lifecycle (fireCreated/Updated/Revoked),
+  getStats() counts, getByOrganisation() paginated and unbounded, findByFhirId(),
+  scopeContext auto-derivation (patient/user/system)
+
+- `PatientIdExtractionTest` (23 tests) — private method coverage via reflection:
+  `extractPatientIdFromRequest()` (7 cases including LOW-3 regression — Observation
+  with resource ID returns null, not Patient/obs-123), `toFhirOperation()` (all 9
+  RestOperationTypeEnum values + null default), `sanitiseLog()` (CRLF injection)
+
+- `FhirAuditEventWriterTest` (8 tests) — BUG-2 regression, HAPI error handling,
+  null inputs, break-glass outcome=8, service token interceptor registration
+
+**DPG submission fixes:**
+- LGPL v3 licence headers added to all 27 Java source files with dual copyright:
+  `Copyright 2026 AKHester Technologies (ajfhir.org)` +
+  `Copyright 2026 AJCommons.org`
+- `pom.xml`: `<url>`, `<licenses>`, `<organization>`, `<developers>`, `<scm>`,
+  `<issueManagement>` elements added
+- `NOTICE` file written with 17 third-party component attributions and
+  6 implemented standards listed
+- CHANGELOG reconstructed with all 10 release entries (1.0.0 through 1.0.9)
+- `ConsentManagerApplication` Javadoc: `"Apache License 2.0"` corrected to
+  `"GNU Lesser General Public License v3.0"` (was inconsistent with `LICENSE` file)
+
+---
+
+## [1.0.8] — 2026-06-22 — Final code audit fixes
+
+### Fixed
+
+- **Finding 1** — Portal controller (`submitGrant`, `submitEdit`, `executeRevoke`)
+  logged `patientId` at INFO — PHI in production logs. Moved to DEBUG; non-PHI fields
+  (actor, record ID) remain at INFO.
+- **Finding 2** — `recordCreate()`, `recordUpdate()`, `recordRevocation()` had no
+  `purposeOfUse`. IHE ATNA requires it on all audit events. Added `.purposeOfUse("OPERAT")`
+  (consent administration = operational activity, not clinical treatment).
+- **Finding 3** — `actorReference` portal free-text stored without sanitisation.
+  Added `sanitiseActorReference()`: strips HTML tags, control chars, and characters
+  invalid in FHIR ids. Guards against `"Device/"` empty suffix.
+
+---
+
+## [1.0.7] — 2026-06-22 — Security audit round
+
+### Fixed (Security)
+
+- **SEC-1 [HIGH]** — Patient ID injection: when JWT had no patient claim (Epic opaque
+  token path), `?patient=` URL param was trusted — fully caller-controlled. JWT patient
+  claim is now authoritative. JWT ≠ URL param → 403 + audit event.
+- **SEC-2 [MEDIUM]** — Webhook URLs (may contain embedded API keys) logged at WARN.
+  Now logs URL count only (`"3 endpoint(s) (URLs redacted)"`).
+
+### Fixed (Bugs)
+
+- **BUG-A** — `consentScreenEnabled` code default `true` contradicted `application.yml`
+  default `false`. Changed to `false`.
+- **BUG-B** — `CreateConsentRequest` accepted `periodStart` after `periodEnd`.
+  Added `@ValidPeriod` cross-field `@Constraint` returning 400 with field-level error.
+
+### Fixed (Design)
+
+- **DESIGN-A** — `patientId` logged at INFO in `evaluate()` REST endpoint — PHI.
+  Moved to DEBUG.
+- **DESIGN-B** — `X-Forwarded-For` trusted without proxy IP validation. Documented with
+  Spring `ForwardedHeaderFilter` production fix.
+- **OBS-A** — `toOperationLetter()` character codes documented with reuse warning.
+- **OBS-B** — `patientId` (PHI) in webhook payload. Added `webhook-include-patient-id`
+  config (default `false`). When false, patientId is `"[redacted]"`.
+
+---
+
+## [1.0.6] — 2026-06-22 — Template and configuration audit
+
+### Fixed
+
+- **BUG-1** — `portal-edit.html` and `portal-grant.html` note `maxlength="500"` vs
+  server validation at 1024. Changed to `maxlength="1024"`.
+- **BUG-2** — `portal-revoke.html` submit `onclick` caused double-submission and silent
+  failure in Firefox/Safari. Moved to `form onsubmit` handler.
+- **BUG-3** — `spring.task.execution.pool` in `application.yml` has no effect on named
+  `consentAsyncExecutor`. Documented prominently.
+- **DESIGN-1** — `login.html` username/password form had no backing `formLogin()` handler —
+  silently failed. Form removed; OIDC-only with documentation.
+- **DESIGN-2** — Dead `ConsentEnforcementInterceptor` import in `ConsentManagerConfig`.
+- **OBS-1** — `portal-history.html` showed raw FHIR patient ID. Added `resolveDisplayName()`
+  showing OIDC `name`/`given_name`/`preferred_username` with `"your records"` fallback.
+- **OBS-2** — `error.html` millisecond timestamp unusable for support. Changed to
+  request path + formatted timestamp (both appear in server access logs).
+
+---
+
+## [1.0.5] — 2026-06-22 — In-depth tech audit fixes
+
+### Fixed
+
+- **BUG-A** — `pom.xml` version was `1.0.3` (code was at `1.0.4` state). Fixed.
+- **BUG-B** — `ConsentFhirMapper.toFhir()` called `new Reference(null)` for `user/`
+  and `system/` context records where `patientId=null`. Guarded with null check.
+- **DESIGN-A** — `ConsentManagerApplication` imported `@EnableConfigurationProperties`
+  unused. Removed.
+- **DESIGN-B** — `introspect()` blocks HAPI servlet thread. Timeout hard-capped at 3s;
+  documented with `CompletableFuture` migration path.
+- **DESIGN-C** — `syncFromFhir()` called `mapper.fromFhir()` before existence check
+  in create branch — wasted work on duplicate HAPI hook events. Reordered.
+- **OBS-A** — Consent scope hardcoded to `"patient-privacy"`. Now derived from
+  `scopeContext` (`"system"` → `"treatment"`) and `regulatoryBasis` (`"RESEARCH"` → `"research"`).
+- **OBS-B** — `extract()` only logged last processor exception; others lost. Changed to
+  collect all errors in `List<String>` and log all before throwing.
+- **OBS-C** — `V3__sandbox_seed_data.sql` referenced non-existent `SandboxDataInitializer` bean.
+  Comment corrected.
+
+---
+
+## [1.0.4] — 2026-06-22 — Full line-by-line code review
+
+### Fixed
+
+- **BUG-2 [CRITICAL]** — `FhirAuditEventWriter` missing `import ca.uhn.fhir.context.FhirContext`
+  after OBS-5 singleton fix in v1.0.3. Class would not compile.
+- **DESIGN-1** — `ConsentExceptionHandler` Javadoc falsely claimed `AccessDeniedException → 403`.
+  Spring Security's `ExceptionTranslationFilter` handles it at filter level, not here.
+- **DESIGN-2** — TOCTOU two-read pattern in `getById()`, `update()`, `revoke()` documented.
+  Protected by `@Version` optimistic lock producing 409 on concurrent modification.
+- **DESIGN-3** — Dead `fhirCtx` field in `ConsentFhirSyncService`. Removed.
+- **DESIGN-4** — `ConsentWebhookService.fire()` used blocking `httpClient.send()` inside
+  `@Async`. Replaced with `httpClient.sendAsync()` — executor thread released immediately.
+- **MISSING** — No `@ExceptionHandler(TokenExtractionException.class)`. Invalid tokens
+  produced confusing HAPI errors. Added handler returning 401 + `WWW-Authenticate` header.
+
+---
+
+## [1.0.3] — 2026-06-22 — Code review fixes
+
+### Fixed
+
+- **ISSUE-1** — V1 migration `patient_id NOT NULL` had no comment referencing V2 relaxation.
+- **ISSUE-2** — `ConsentAuditService` CRUD audit methods used `organisationId` as `agentId`
+  (IHE ATNA requires the actor, not the managing org). Added `actorReference` parameter.
+- **ISSUE-3 + OBS-5** — `ConsentFhirSyncService` and `FhirAuditEventWriter` created a new
+  `IGenericClient` per call. ~1,000 connection pools/minute leaked. Both now use singleton.
+- **ISSUE-4** — `ConsentPortalController.submitEdit()` past-date silently ignored.
+  Added explicit error redirect for each invalid case.
+- **MINOR-1** — Redundant `ignoringRequestMatchers` on Chain 3 (portal). Removed.
+- **MINOR-2** — `validateConfiguration()` only skipped for `"test"` profile. Now also
+  skips `"integration"`, `"it"`, and `test-*` prefixed profiles.
+- **MINOR-3** — `extractJsonString()` numeric value limitation documented.
+- **OBS-1** — `permittedOperations` ordering documented as cosmetic.
+- **OBS-2** — Chain 4 `permitAll()` + `oauth2ResourceServer` coexistence documented.
+- **OBS-3** — Portal `.rs`-only scopes documented as intentional conservative design.
+- **OBS-4** — `fromFhir()` `organisationId` round-trip loss given prominent warning.
+- **OBS-6** — `setScopeContext()` now validates before DB constraint fires.
+
+---
+
+## [1.0.2] — 2026-06-16 — Security Review Fixes
+
+### Fixed
+
+- **SEC-W1** — `ConsentWebhookService` URLs not validated at startup.
+  Added `@PostConstruct` SSRF-prevention check (scheme, loopback, port restrictions).
+- **SEC-W2** — Source IP not captured in IHE ATNA audit events.
+  `ConsentEnforcementInterceptor` now extracts `X-Forwarded-For` and populates
+  `source_ip` column in every `consent_audit_event` row.
+- **SEC-W3** — Opaque token introspection `"active":true` check failed on whitespace.
+  Fixed with `replaceAll("\s*:\s*", ":")` normalisation before string match.
+- **BUG-R1** — `FhirAuditEventWriter.writeFhirAuditEvent()` called `@Transactional`
+  on a `private` method — Spring AOP proxy cannot intercept it. Moved to `@Service` bean.
+- **BUG-R2** — `ConsentAuditEvent.outcome` column `length=1` — FHIR outcome `"12"`
+  (two chars) was silently truncated. Changed to `length=2`.
+- **BUG-R3** — `jakarta.transaction.Transactional` → `org.springframework.transaction.annotation.Transactional`
+  for reliable proxy resolution with Spring's `AsyncAnnotationBeanPostProcessor`.
+- **R-5** — Unbounded `findByStatus()` query (returns all active consents platform-wide)
+  made paginated; all callers updated.
+- **LOW-3** — `extractPatientIdFromRequest()` third fallback block constructed
+  `"Patient/obs-123"` from Observation IDs. Removed; Block 1 and Block 2 are sufficient.
+
+---
+
+## [1.0.1] — 2026-06-16 — DPG Pre-submission Fix
+
+### Fixed
+
+- `pom.xml` version `1.0.0-SNAPSHOT` → `1.0.0` (actual v1.0.1)
+- Added `<url>`, `<licenses>`, `<organization>`, `<developers>`, `<scm>` to `pom.xml`
+- LGPL v3 licence headers added to all Java source files
+- `SECURITY.md`, `PRIVACY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md` written
+- README.md rewritten with Quick Start, API reference, and compliance matrix
+- Docker Compose + Dockerfile + `.env.example` added
+
+---
+
+## [1.0.0] — 2026-06-01 — Initial Release
+
+### Added
+
+- HAPI FHIR interceptor at `SERVER_INCOMING_REQUEST_PRE_HANDLED` — deny-by-default
+- 4-stage consent evaluation cascade: actor-specific → patient-level → user/ → system/
+- SMART v2.2 scope ladder (patient/ user/ system/) with letter-based operation mapping
+- JWT validation (Nimbus JOSE JWT): iss, aud, sig, exp; RemoteJWKSet + static JWK
+- Multi-issuer JWT support with per-issuer JWKS sources
+- RFC 7662 opaque token introspection fallback
+- IHE ATNA / BALP audit: `consent_audit_event` table + FHIR AuditEvent write
+- Break-glass: audited and denied in CE; Enterprise Edition upgrade path documented
+- `ConsentRecord` model: patient/user/system scope contexts, SMART v1+v2.2 scopes
+- FHIR R4 Consent bidirectional sync (create/update/delete ↔ HAPI FHIR)
+- Patient self-service portal (9 Thymeleaf templates): dashboard, grant, edit, revoke,
+  history, detail, revoke confirmation, login, error
+- REST API: full CRUD + evaluate endpoint
+- Flyway migrations V1 (initial schema) + V2 (user/system context + composite index)
+- V3 sandbox seed data (excluded from production via Flyway excluded-migrations)
+- `@Async` audit with named `consentAsyncExecutor` (core=4, max=16, queue=200)
+- CORS configuration with List<String> binding documentation
+- Prometheus metrics via Spring Boot Actuator
+

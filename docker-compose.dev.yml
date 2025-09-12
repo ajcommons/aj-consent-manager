@@ -1,0 +1,159 @@
+# AJ FHIR Consent Manager — full local development and test stack
+#
+# Starts four services:
+#   hapi      — HAPI FHIR JPA R4 server (data store + interceptor host)
+#   keycloak  — Keycloak 24 (SMART on FHIR auth server)
+#   db        — PostgreSQL 15 (consent records)
+#   app       — Consent Manager
+#
+# Usage:
+#   docker-compose -f docker-compose.dev.yml up -d
+#   docker-compose -f docker-compose.dev.yml logs -f app
+#   docker-compose -f docker-compose.dev.yml down -v   # removes volumes
+#
+# No .env required — all values are hardcoded safe dev defaults.
+# DO NOT use these values in production.
+#
+# After startup:
+#   FHIR server:      http://localhost:8080/fhir
+#   Keycloak admin:   http://localhost:9000  (admin / admin)
+#   Consent Manager:  http://localhost:8082
+#   Consent portal:   http://localhost:8082/consent/portal
+#   Health check:     http://localhost:8082/actuator/health
+
+version: "3.9"
+
+services:
+
+  # ── PostgreSQL 15 (shared by Consent Manager) ─────────────────────────────
+  db:
+    image: postgres:15-alpine
+    container_name: ajfhir-dev-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB:       ajfhir_consent
+      POSTGRES_USER:     ajfhir
+      POSTGRES_PASSWORD: dev-password-not-for-production
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ajfhir -d ajfhir_consent"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  # ── HAPI FHIR JPA R4 ──────────────────────────────────────────────────────
+  # Acts as both the FHIR data store and the SMART resource server.
+  # The Consent Manager registers its interceptors here.
+  # Includes sample patient data from the public HAPI demo dataset.
+  hapi:
+    image: hapiproject/hapi:latest
+    container_name: ajfhir-dev-hapi
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      hapi.fhir.fhir_version: R4
+      hapi.fhir.allow_external_references: "true"
+      hapi.fhir.allow_multiple_delete: "true"
+      # Disable HAPI's own auth so the Consent Manager interceptor is the sole
+      # enforcement layer — makes it easier to see exactly what the interceptor does
+      hapi.fhir.security.enabled: "false"
+      spring.datasource.url: jdbc:h2:mem:hapi;DB_CLOSE_DELAY=-1
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/fhir/metadata | grep -q resourceType"]
+      interval: 20s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  # ── Keycloak 24 (SMART on FHIR auth server) ───────────────────────────────
+  # Configured with a pre-built 'smart' realm that includes:
+  #   - A test client (smart-test-app) with SMART scopes
+  #   - A test patient user (patient1 / patient1)
+  #   - A test clinician user (clinician1 / clinician1) with CLINICIAN role
+  #   - Token mappers for 'patient', 'client_id', and 'roles' claims
+  #
+  # Admin console: http://localhost:9000  (admin / admin)
+  # JWKS:          http://localhost:9000/realms/smart/protocol/openid-connect/certs
+  # Token URL:     http://localhost:9000/realms/smart/protocol/openid-connect/token
+  keycloak:
+    image: quay.io/keycloak/keycloak:24.0
+    container_name: ajfhir-dev-keycloak
+    restart: unless-stopped
+    command: start-dev --http-port=9000
+    ports:
+      - "9000:9000"
+    environment:
+      KEYCLOAK_ADMIN:          admin
+      KEYCLOAK_ADMIN_PASSWORD: admin
+      KC_HTTP_PORT:            9000
+      KC_HOSTNAME_STRICT:      "false"
+      KC_HTTP_ENABLED:         "true"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:9000/realms/master | grep -q realm"]
+      interval: 15s
+      timeout: 10s
+      retries: 8
+      start_period: 60s
+
+  # ── Consent Manager ───────────────────────────────────────────────────────
+  app:
+    image: ajfhir/consent-manager:1.0.0
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ajfhir-dev-app
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      hapi:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    ports:
+      - "8082:8082"
+    environment:
+      # ── Database ────────────────────────────────────────────────────
+      DB_URL:      jdbc:postgresql://db:5432/ajfhir_consent
+      DB_USER:     ajfhir
+      DB_PASS:     dev-password-not-for-production
+
+      # ── FHIR server (HAPI) ──────────────────────────────────────────
+      FHIR_BASE_URL:       http://hapi:8080/fhir
+      FHIR_SERVICE_TOKEN:  ""
+
+      # ── Auth (Keycloak 'smart' realm) ───────────────────────────────
+      # Both Spring Security and the Nimbus JWT processor use this JWKS URI
+      AUTH_SERVER_JWKS_URI:  http://keycloak:9000/realms/smart/protocol/openid-connect/certs
+      CONSENT_JWKS_URI:      http://keycloak:9000/realms/smart/protocol/openid-connect/certs
+
+      # Keycloak iss claim format: http://{host}:{port}/realms/{realm}
+      JWT_EXPECTED_ISSUER:   http://keycloak:9000/realms/smart
+
+      # Leave empty in dev — simplifies token issuance without audience validation
+      JWT_EXPECTED_AUDIENCE: ""
+
+      # Keycloak uses 'azp' for client identifier
+      CONSENT_ACTOR_CLAIM:   azp
+
+      # ── Seed sandbox test data ──────────────────────────────────────
+      # Loads V3 migration (test consent for Patient/test-patient-1)
+      FLYWAY_EXCLUDE_MIGRATIONS: ""
+
+      JAVA_OPTS: >-
+        -XX:MaxRAMPercentage=75
+        -XX:+UseG1GC
+        -Djava.security.egd=file:/dev/./urandom
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8082/actuator/health | grep -q UP"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 90s
+
+volumes:
+  ajfhir_consent_db_data:
+    driver: local

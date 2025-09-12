@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>My Consents — AJ FHIR Platform</title>
+  <style>
+    :root {
+      --navy:#1B4F8A;--navy-lt:#EBF2FA;--teal:#0D7A6E;--teal-lt:#E6F4F2;
+      --dark:#0D1F33;--text:#2C5070;--muted:#3D6A8A;--dim:#5A8AA8;
+      --border:#B8D4E8;--border-lt:#DDE8F4;--bg:#F4F7FB;--surface:#fff;
+      --pass:#0A6058;--pass-lt:#E6F4F0;--warn:#854D0E;--warn-lt:#FEF9EC;
+      --sans:-apple-system,BlinkMacSystemFont,'Inter','Segoe UI',sans-serif;
+      --mono:'SFMono-Regular',Consolas,monospace;--r:12px;--r-lg:16px;--r-xl:20px;
+    }
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:var(--sans);background:var(--bg);color:var(--dark);min-height:100vh}
+
+    /* Nav */
+    .nav{background:var(--surface);border-bottom:1.5px solid var(--border);
+         padding:0 2rem;height:60px;display:flex;align-items:center;justify-content:space-between}
+    .nav-brand{font-size:17px;font-weight:800;color:var(--navy);letter-spacing:-.5px}
+    .nav-links{display:flex;gap:20px;align-items:center}
+    .nav-link{font-size:14px;font-weight:500;color:var(--muted);text-decoration:none}
+    .nav-link:hover{color:var(--navy)}
+    .nav-logout{font-size:13px;padding:6px 14px;border:1px solid var(--border);
+                border-radius:8px;color:var(--muted);text-decoration:none;transition:all .12s}
+    .nav-logout:hover{border-color:var(--navy);color:var(--navy)}
+
+    .page{max-width:900px;margin:0 auto;padding:40px 1.5rem 80px}
+    .page-title{font-size:clamp(1.5rem,3vw,2rem);font-weight:800;color:var(--dark);
+                letter-spacing:-.025em;margin-bottom:6px}
+    .page-sub{font-size:15px;color:var(--muted);margin-bottom:32px}
+
+    /* Flash */
+    .flash-success{padding:12px 16px;background:var(--pass-lt);border:1.5px solid var(--pass-b,rgba(10,96,80,.2));
+                   border-radius:var(--r);color:var(--pass);font-size:14px;margin-bottom:20px}
+
+    /* Consent card */
+    .consent-grid{display:grid;grid-template-columns:1fr;gap:14px;margin-bottom:36px}
+    .consent-card{background:var(--surface);border:1.5px solid var(--border);
+                  border-radius:var(--r-xl);padding:22px 24px;display:flex;
+                  align-items:flex-start;gap:16px;transition:border-color .12s}
+    .consent-card:hover{border-color:var(--navy)}
+    .cc-status{width:10px;height:10px;border-radius:50%;flex-shrink:0;margin-top:6px}
+    .cc-status.permit{background:#22C55E}
+    .cc-status.deny{background:#EF4444}
+    .cc-body{flex:1;min-width:0}
+    .cc-actor{font-size:15px;font-weight:700;color:var(--dark);margin-bottom:4px}
+    .cc-resources{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+    .cc-tag{font-size:12px;font-weight:600;padding:3px 10px;border-radius:20px;
+            background:var(--navy-lt);color:var(--navy);border:1px solid rgba(27,79,138,.15)}
+    .cc-meta{font-size:12.5px;color:var(--dim)}
+    .cc-provision{font-size:12px;font-weight:700;padding:4px 12px;border-radius:20px;flex-shrink:0}
+    .cc-provision.permit{background:var(--pass-lt);color:var(--pass)}
+    .cc-provision.deny{background:var(--warn-lt);color:var(--warn)}
+    .cc-revoke{display:inline-block;margin-top:10px;font-size:13px;color:#B91C1C;
+               text-decoration:none;padding:5px 12px;border:1px solid rgba(185,28,28,.3);
+               border-radius:8px;transition:all .12s}
+    .cc-revoke:hover{background:rgba(185,28,28,.06);border-color:#B91C1C}
+
+    .empty-state{text-align:center;padding:48px 24px;color:var(--dim)}
+    .empty-state h3{font-size:18px;color:var(--muted);margin-bottom:8px}
+
+    /* Audit section */
+    .section-title{font-size:17px;font-weight:700;color:var(--dark);margin-bottom:16px}
+    .audit-table{width:100%;border-collapse:collapse;font-size:13.5px}
+    .audit-table th{font-size:11px;font-weight:700;text-transform:uppercase;
+                    letter-spacing:.06em;color:var(--muted);padding:8px 12px;
+                    border-bottom:1.5px solid var(--border);text-align:left}
+    .audit-table td{padding:10px 12px;border-bottom:1px solid var(--border-lt);color:var(--text)}
+    .audit-table tr:last-child td{border-bottom:none}
+    .outcome-badge{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:700}
+    .outcome-0{background:var(--pass-lt);color:var(--pass)}
+    .outcome-4,.outcome-8{background:var(--warn-lt);color:var(--warn)}
+
+    .view-all{display:inline-block;margin-top:14px;font-size:13.5px;color:var(--navy);
+              text-decoration:none;font-weight:500}
+    .view-all:hover{text-decoration:underline}
+  </style>
+</head>
+<body>
+
+<nav class="nav">
+  <div class="nav-brand">AJ FHIR · My Consents</div>
+  <div class="nav-links">
+    <a th:href="@{/consent/portal/history}" class="nav-link">History</a>
+    <a th:href="@{/logout}" class="nav-logout">Sign out</a>
+  </div>
+</nav>
+
+<div class="page">
+  <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:8px">
+    <h1 class="page-title">Your health data consents</h1>
+    <a th:href="@{/consent/portal/grant}"
+       style="flex-shrink:0;padding:10px 18px;background:var(--navy);color:#fff;
+              border-radius:12px;text-decoration:none;font-size:14px;font-weight:600;
+              display:inline-flex;align-items:center;gap:7px;transition:background .12s"
+       onmouseover="this.style.background='#133A6A'" onmouseout="this.style.background='var(--navy)'">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      Grant access
+    </a>
+  </div>
+  <p class="page-sub">Manage which applications can access your health information. Changes take effect immediately.</p>
+
+  <!-- Flash message -->
+  <div class="flash-success" th:if="${successMessage}" th:text="${successMessage}"></div>
+  <div class="flash-error"
+       th:if="${errorMessage}"
+       th:text="${errorMessage}"
+       style="padding:12px 16px;background:#FEF2F2;border:1.5px solid rgba(185,28,28,.2);border-radius:12px;color:#B91C1C;font-size:14px;margin-bottom:20px"></div>
+
+  <!-- Active consents -->
+  <div th:if="${activeConsents != null and !#lists.isEmpty(activeConsents)}">
+    <div class="consent-grid">
+      <div class="consent-card" th:each="consent : ${activeConsents}">
+        <div class="cc-status"
+             th:classappend="${consent.provisionType.name() == 'permit'} ? 'permit' : 'deny'"></div>
+        <div class="cc-body">
+          <div class="cc-actor"
+               th:text="${consent.actorReference != null
+                          ? #strings.replace(consent.actorReference, 'Device/', '')
+                          : 'All applications'}"
+               th:title="${consent.actorReference}">
+            my-smart-app
+          </div>
+          <div class="cc-resources">
+            <span class="cc-tag" th:each="rc : ${consent.resourceClasses}" th:text="${rc}">Observation</span>
+            <span class="cc-tag" th:if="${#lists.isEmpty(consent.resourceClasses)}">All resources</span>
+          </div>
+          <div class="cc-meta">
+            Valid
+            <span th:if="${consent.periodStart != null}">
+              from <span th:text="${#temporals.format(consent.periodStart,'dd MMM yyyy')}">01 Jan 2025</span>
+            </span>
+            <span th:if="${consent.periodEnd != null}">
+              to <span th:text="${#temporals.format(consent.periodEnd,'dd MMM yyyy')}">31 Dec 2027</span>
+            </span>
+            · <span th:text="${consent.regulatoryBasis}">GDPR Art.9</span>
+          </div>
+          <div style="display:flex;gap:8px;margin-top:10px">
+            <a th:href="@{/consent/portal/edit/{id}(id=${consent.id})}"
+               style="font-size:13px;color:var(--navy);text-decoration:none;
+                      padding:5px 12px;border:1px solid var(--border);border-radius:8px;
+                      transition:all .12s"
+               onmouseover="this.style.borderColor='var(--navy)'"
+               onmouseout="this.style.borderColor='var(--border)'">Edit</a>
+            <a th:href="@{/consent/portal/revoke/{id}(id=${consent.id})}"
+               class="cc-revoke">Revoke</a>
+          </div>
+        </div>
+        <div class="cc-provision"
+             th:classappend="${consent.provisionType.name() == 'permit'} ? 'permit' : 'deny'"
+             th:text="${consent.provisionType.name()}">permit</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="empty-state" th:if="${activeConsents == null or #lists.isEmpty(activeConsents)}">
+    <h3>No active consents</h3>
+    <p>When you authorise an application via SMART, your consents will appear here.</p>
+  </div>
+
+  <!-- Recent audit events -->
+  <div th:if="${recentAudit != null and !#lists.isEmpty(recentAudit)}">
+    <h2 class="section-title">Recent activity</h2>
+    <table class="audit-table">
+      <thead>
+        <tr>
+          <th>Time</th>
+          <th>Event</th>
+          <th>Resource</th>
+          <th>Decision</th>
+          <th>Outcome</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr th:each="event : ${recentAudit}">
+          <td th:text="${#temporals.format(event.recordedAt,'dd MMM HH:mm')}">01 Jan 12:00</td>
+          <td th:text="${event.eventType}">consent-decision</td>
+          <td th:text="${event.resourceType != null ? event.resourceType : '—'}">Observation</td>
+          <td th:text="${event.consentDecision != null ? event.consentDecision : '—'}">permit</td>
+          <td>
+            <span class="outcome-badge"
+                  th:classappend="'outcome-' + ${event.outcome}"
+                  th:text="${event.outcome == '0'} ? 'success' : 'denied'">success</span>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+    <a th:href="@{/consent/portal/history}" class="view-all">View full audit trail →</a>
+  </div>
+</div>
+
+</body>
+</html>

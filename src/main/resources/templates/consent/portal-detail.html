@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Consent Detail — AJ FHIR Platform</title>
+  <style>
+    :root{--navy:#1B4F8A;--navy-lt:#EBF2FA;--dark:#0D1F33;--text:#2C5070;
+          --muted:#3D6A8A;--dim:#5A8AA8;--border:#B8D4E8;--border-lt:#DDE8F4;
+          --bg:#F4F7FB;--surface:#fff;--pass:#0A6058;--pass-lt:#E6F4F0;
+          --warn:#854D0E;--warn-lt:#FEF9EC;
+          --sans:-apple-system,BlinkMacSystemFont,'Inter','Segoe UI',sans-serif;
+          --mono:'SFMono-Regular',Consolas,monospace;--r:12px;--r-xl:20px}
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:var(--sans);background:var(--bg);color:var(--dark);min-height:100vh}
+    .nav{background:var(--surface);border-bottom:1.5px solid var(--border);
+         padding:0 2rem;height:60px;display:flex;align-items:center;justify-content:space-between}
+    .nav-brand{font-size:17px;font-weight:800;color:var(--navy)}
+    .nav-back{font-size:13.5px;color:var(--navy);text-decoration:none;
+              padding:6px 14px;border:1px solid var(--border);border-radius:8px}
+    .page{max-width:800px;margin:0 auto;padding:40px 1.5rem 80px}
+    .page-title{font-size:1.5rem;font-weight:800;color:var(--dark);margin-bottom:24px}
+    .detail-card{background:var(--surface);border:1.5px solid var(--border);
+                 border-radius:var(--r-xl);overflow:hidden;margin-bottom:24px}
+    .dc-head{padding:18px 24px;background:var(--bg);border-bottom:1.5px solid var(--border);
+             display:flex;justify-content:space-between;align-items:center}
+    .dc-title{font-size:14px;font-weight:700;color:var(--dark)}
+    .provision-pill{font-size:12px;font-weight:700;padding:4px 12px;border-radius:20px}
+    .permit{background:var(--pass-lt);color:var(--pass)}
+    .deny{background:var(--warn-lt);color:var(--warn)}
+    .dc-body{padding:20px 24px}
+    .field-row{display:flex;justify-content:space-between;padding:9px 0;
+               border-bottom:1px solid var(--border-lt);font-size:14px}
+    .field-row:last-child{border-bottom:none}
+    .field-label{color:var(--muted);font-weight:500}
+    .field-value{color:var(--text);font-weight:600;text-align:right;max-width:60%}
+    .tag-row{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+    .tag{font-size:12px;font-weight:600;padding:3px 10px;border-radius:20px;
+         background:var(--navy-lt);color:var(--navy);border:1px solid rgba(27,79,138,.15)}
+    .audit-table{width:100%;border-collapse:collapse;font-size:13px}
+    th{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;
+       color:var(--muted);padding:10px 14px;border-bottom:1.5px solid var(--border);
+       background:var(--bg);text-align:left}
+    td{padding:10px 14px;border-bottom:1px solid var(--border-lt);color:var(--text)}
+    tr:last-child td{border-bottom:none}
+    .badge{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:700}
+    .badge-0,.badge-permit{background:var(--pass-lt);color:var(--pass)}
+    .badge-4,.badge-8,.badge-deny{background:var(--warn-lt);color:var(--warn)}
+    .mono{font-family:var(--mono);font-size:12px}
+  </style>
+</head>
+<body>
+<nav class="nav">
+  <div class="nav-brand">Consent detail</div>
+  <a th:href="@{/consent/portal/history}" class="nav-back">← History</a>
+</nav>
+
+<div class="page">
+  <h1 class="page-title">Consent record</h1>
+
+  <div class="detail-card">
+    <div class="dc-head">
+      <div class="dc-title" th:text="${consent.actorReference != null ? consent.actorReference : 'All applications'}">Actor</div>
+      <span class="provision-pill"
+            th:classappend="${consent.provisionType.name()}"
+            th:text="${consent.provisionType.name()}">permit</span>
+    </div>
+    <div class="dc-body">
+      <div class="field-row">
+        <span class="field-label">Status</span>
+        <span class="field-value" th:text="${consent.status.name()}">active</span>
+      </div>
+      <div class="field-row">
+        <span class="field-label">Resources</span>
+        <div class="field-value">
+          <div class="tag-row">
+            <span class="tag" th:each="rc : ${consent.resourceClasses}" th:text="${rc}">Observation</span>
+            <span class="tag" th:if="${#lists.isEmpty(consent.resourceClasses)}">All resources</span>
+          </div>
+        </div>
+      </div>
+      <div class="field-row">
+        <span class="field-label">Valid from</span>
+        <span class="field-value" th:text="${consent.periodStart != null ? #temporals.format(consent.periodStart,'dd MMM yyyy') : 'No restriction'}">—</span>
+      </div>
+      <div class="field-row">
+        <span class="field-label">Valid to</span>
+        <span class="field-value" th:text="${consent.periodEnd != null ? #temporals.format(consent.periodEnd,'dd MMM yyyy') : 'No restriction'}">—</span>
+      </div>
+      <div class="field-row">
+        <span class="field-label">Regulatory basis</span>
+        <span class="field-value" th:text="${consent.regulatoryBasis != null ? consent.regulatoryBasis : '—'}">—</span>
+      </div>
+      <div class="field-row">
+        <span class="field-label">FHIR Consent ID</span>
+        <span class="field-value mono" th:text="${consent.fhirConsentId != null ? consent.fhirConsentId : '—'}">—</span>
+      </div>
+      <div class="field-row">
+        <span class="field-label">Created</span>
+        <span class="field-value" th:text="${consent.createdAt != null ? #temporals.format(consent.createdAt,'dd MMM yyyy HH:mm') : '—'}">—</span>
+      </div>
+      <div class="field-row" th:if="${consent.note != null}">
+        <span class="field-label">Note</span>
+        <span class="field-value" th:text="${consent.note}">—</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Audit trail for this consent -->
+  <h2 style="font-size:17px;font-weight:700;color:var(--dark);margin-bottom:14px">Audit trail</h2>
+
+  <div style="background:var(--surface);border:1.5px solid var(--border);border-radius:var(--r-xl);overflow:hidden"
+       th:if="${auditEvents != null and !#lists.isEmpty(auditEvents)}">
+    <table class="audit-table">
+      <thead>
+        <tr>
+          <th>Time</th>
+          <th>Event</th>
+          <th>Resource</th>
+          <th>Decision</th>
+          <th>Outcome</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr th:each="event : ${auditEvents}">
+          <td class="mono" th:text="${#temporals.format(event.recordedAt,'dd MMM HH:mm:ss')}">—</td>
+          <td th:text="${event.eventType}">consent-decision</td>
+          <td th:text="${event.resourceType != null ? event.resourceType : '—'}">—</td>
+          <td>
+            <span class="badge" th:if="${event.consentDecision != null}"
+                  th:classappend="'badge-' + ${event.consentDecision}"
+                  th:text="${event.consentDecision}">permit</span>
+          </td>
+          <td>
+            <span class="badge"
+                  th:classappend="'badge-' + ${event.outcome}"
+                  th:text="${event.outcome == '0'} ? 'success' : 'denied'">success</span>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p style="color:var(--dim);font-size:13.5px;margin-top:16px"
+     th:if="${auditEvents == null or #lists.isEmpty(auditEvents)}">
+    No audit events recorded for this consent yet.
+  </p>
+</div>
+</body>
+</html>

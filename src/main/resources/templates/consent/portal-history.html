@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Consent History — AJ FHIR Platform</title>
+  <style>
+    :root{--navy:#1B4F8A;--navy-lt:#EBF2FA;--dark:#0D1F33;--text:#2C5070;
+          --muted:#3D6A8A;--dim:#5A8AA8;--border:#B8D4E8;--border-lt:#DDE8F4;
+          --bg:#F4F7FB;--surface:#fff;--pass:#0A6058;--pass-lt:#E6F4F0;
+          --warn:#854D0E;--warn-lt:#FEF9EC;
+          --sans:-apple-system,BlinkMacSystemFont,'Inter','Segoe UI',sans-serif;
+          --mono:'SFMono-Regular',Consolas,monospace;--r:12px;--r-xl:20px}
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:var(--sans);background:var(--bg);color:var(--dark);min-height:100vh}
+    .nav{background:var(--surface);border-bottom:1.5px solid var(--border);
+         padding:0 2rem;height:60px;display:flex;align-items:center;justify-content:space-between}
+    .nav-brand{font-size:17px;font-weight:800;color:var(--navy)}
+    .nav-back{font-size:13.5px;color:var(--navy);text-decoration:none;
+              padding:6px 14px;border:1px solid var(--border);border-radius:8px;transition:all .12s}
+    .nav-back:hover{border-color:var(--navy)}
+    .page{max-width:960px;margin:0 auto;padding:40px 1.5rem 80px}
+    .page-title{font-size:1.75rem;font-weight:800;color:var(--dark);
+                letter-spacing:-.025em;margin-bottom:6px}
+    .page-sub{font-size:15px;color:var(--muted);margin-bottom:8px}
+
+    /* Stats */
+    .stats-row{display:flex;gap:14px;margin:24px 0}
+    .stat-chip{padding:8px 16px;border-radius:20px;font-size:13px;font-weight:600;
+               border:1.5px solid}
+    .stat-permit{background:var(--pass-lt);color:var(--pass);border-color:rgba(10,96,80,.2)}
+    .stat-deny{background:var(--warn-lt);color:var(--warn);border-color:rgba(133,77,14,.2)}
+    .stat-total{background:var(--navy-lt);color:var(--navy);border-color:rgba(27,79,138,.2)}
+
+    /* Tabs */
+    .tabs{display:flex;gap:0;border-bottom:1.5px solid var(--border);margin-bottom:24px}
+    .tab{padding:12px 20px;font-size:14px;font-weight:500;color:var(--muted);
+         cursor:pointer;border-bottom:2.5px solid transparent;transition:all .12s;
+         text-decoration:none;display:block}
+    .tab.active{color:var(--navy);border-bottom-color:var(--navy);font-weight:700}
+
+    /* Consent rows */
+    .consent-row{background:var(--surface);border:1.5px solid var(--border);
+                 border-radius:var(--r-xl);padding:18px 22px;margin-bottom:10px;
+                 display:flex;align-items:center;gap:14px}
+    .cr-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+    .cr-dot.active{background:#22C55E}
+    .cr-dot.inactive,.cr-dot.rejected{background:#9CA3AF}
+    .cr-dot.entered_in_error{background:#EF4444}
+    .cr-content{flex:1;min-width:0}
+    .cr-actor{font-size:14px;font-weight:600;color:var(--text)}
+    .cr-meta{font-size:12.5px;color:var(--dim);margin-top:3px}
+    .cr-provision{font-size:12px;font-weight:700;padding:3px 10px;border-radius:20px}
+    .cr-provision.permit{background:var(--pass-lt);color:var(--pass)}
+    .cr-provision.deny{background:var(--warn-lt);color:var(--warn)}
+    .cr-status{font-size:12px;font-weight:600;color:var(--dim);margin-left:8px}
+
+    /* Audit table */
+    .audit-wrap{background:var(--surface);border:1.5px solid var(--border);
+                border-radius:var(--r-xl);overflow:hidden}
+    table{width:100%;border-collapse:collapse;font-size:13.5px}
+    th{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;
+       color:var(--muted);padding:12px 16px;border-bottom:1.5px solid var(--border);
+       text-align:left;background:var(--bg)}
+    td{padding:11px 16px;border-bottom:1px solid var(--border-lt);color:var(--text)}
+    tr:last-child td{border-bottom:none}
+    .badge{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11px;font-weight:700}
+    .badge-permit,.badge-0{background:var(--pass-lt);color:var(--pass)}
+    .badge-deny,.badge-4,.badge-8{background:var(--warn-lt);color:var(--warn)}
+    .badge-neutral{background:var(--navy-lt);color:var(--navy)}
+    .mono{font-family:var(--mono);font-size:12.5px}
+  </style>
+</head>
+<body>
+
+<nav class="nav">
+  <div class="nav-brand">Consent history</div>
+  <a th:href="@{/consent/portal}" class="nav-back">← Dashboard</a>
+</nav>
+
+<div class="page">
+  <h1 class="page-title">Your consent history</h1>
+  <!-- OBS-1 FIX: use displayName (e.g. "Jane Smith") not raw patientId -->
+  <p class="page-sub" th:text="'Showing all consent records and IHE ATNA audit events for ' + ${displayName}">
+    Showing all consent records
+  </p>
+
+  <div class="stats-row">
+    <span class="stat-chip stat-permit" th:text="${permitCount} + ' permit'">0 permit</span>
+    <span class="stat-chip stat-deny"   th:text="${denyCount}   + ' deny'">0 deny</span>
+    <span class="stat-chip stat-total"  th:text="${#lists.size(auditEvents)} + ' audit events'">0 audit events</span>
+  </div>
+
+  <!-- Consent records section -->
+  <h2 style="font-size:17px;font-weight:700;color:var(--dark);margin-bottom:14px">Consent records</h2>
+
+  <div th:if="${allConsents != null and !#lists.isEmpty(allConsents)}">
+    <div class="consent-row" th:each="consent : ${allConsents}">
+      <div class="cr-dot" th:classappend="${consent.status.name()}"></div>
+      <div class="cr-content">
+        <div class="cr-actor"
+             th:text="${consent.actorReference != null ? consent.actorReference : 'All applications'}">
+        </div>
+        <div class="cr-meta">
+          Resources:
+          <span th:text="${#lists.isEmpty(consent.resourceClasses) ? 'All' : #strings.listJoin(consent.resourceClasses,', ')}">Observation</span>
+          · Created: <span th:text="${consent.createdAt != null ? #temporals.format(consent.createdAt,'dd MMM yyyy') : '—'}"></span>
+          · <span th:text="${consent.regulatoryBasis != null ? consent.regulatoryBasis : '—'}"></span>
+        </div>
+      </div>
+      <span class="cr-provision" th:classappend="${consent.provisionType.name()}"
+            th:text="${consent.provisionType.name()}">permit</span>
+      <span class="cr-status" th:text="${consent.status.name()}">active</span>
+    </div>
+  </div>
+
+  <!-- Audit trail section -->
+  <h2 style="font-size:17px;font-weight:700;color:var(--dark);margin:32px 0 14px">
+    IHE ATNA audit trail
+  </h2>
+
+  <div class="audit-wrap" th:if="${auditEvents != null and !#lists.isEmpty(auditEvents)}">
+    <table>
+      <thead>
+        <tr>
+          <th>Time</th>
+          <th>Event</th>
+          <th>Resource</th>
+          <th>Method</th>
+          <th>Decision</th>
+          <th>Outcome</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr th:each="event : ${auditEvents}">
+          <td class="mono"
+              th:text="${#temporals.format(event.recordedAt,'dd MMM HH:mm:ss')}">—</td>
+          <td th:text="${event.eventType}">consent-decision</td>
+          <td th:text="${event.resourceType != null ? event.resourceType : '—'}">Observation</td>
+          <td th:text="${event.httpMethod != null ? event.httpMethod : '—'}">GET</td>
+          <td>
+            <span class="badge"
+                  th:if="${event.consentDecision != null}"
+                  th:classappend="'badge-' + ${event.consentDecision}"
+                  th:text="${event.consentDecision}">permit</span>
+            <span th:if="${event.consentDecision == null}">—</span>
+          </td>
+          <td>
+            <span class="badge"
+                  th:classappend="'badge-' + ${event.outcome}"
+                  th:text="${event.outcome == '0'} ? 'success' : 'denied'">success</span>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p style="color:var(--dim);font-size:14px;margin-top:24px">
+    All events are stored as FHIR AuditEvent resources on the HAPI FHIR server
+    and queryable via <code style="font-family:var(--mono);font-size:13px">GET /fhir/AuditEvent</code>.
+  </p>
+</div>
+
+</body>
+</html>

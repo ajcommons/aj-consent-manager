@@ -1,0 +1,103 @@
+AJ FHIR Consent Manager — Community Edition
+Copyright 2026 AKHester Technologies (ajfhir.org)
+Copyright 2026 AJCommons.org
+
+This product is licensed under the GNU Lesser General Public License v3.0.
+See LICENSE for the full licence text.
+
+For commercial licensing: enterprise@ajfhir.org | https://akhester.com
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Third-party components used by this product
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Spring Boot 3.3
+  Licence:   Apache License 2.0
+  Copyright: Copyright 2012-2024 the original author or authors
+  URL:       https://spring.io/projects/spring-boot
+
+Spring Security
+  Licence:   Apache License 2.0
+  Copyright: Copyright 2002-2024 the original author or authors
+  URL:       https://spring.io/projects/spring-security
+
+HAPI FHIR 7.4.0
+  Licence:   Apache License 2.0
+  Copyright: Copyright 2014-2024 University Health Network
+  URL:       https://hapifhir.io
+
+Nimbus JOSE + JWT 9.40
+  Licence:   Apache License 2.0
+  Copyright: Copyright 2012-2024 Connect2id Ltd.
+  URL:       https://connect2id.com/products/nimbus-jose-jwt
+
+Thymeleaf 3.1
+  Licence:   Apache License 2.0
+  Copyright: Copyright 2011-2024 The Thymeleaf Project
+  URL:       https://www.thymeleaf.org
+
+Thymeleaf Extras Spring Security 6
+  Licence:   Apache License 2.0
+  Copyright: Copyright 2013-2024 The Thymeleaf Project
+  URL:       https://github.com/thymeleaf/thymeleaf-extras-springsecurity
+
+Flyway 10.x
+  Licence:   Apache License 2.0
+  Copyright: Copyright 2010-2024 Redgate Ltd.
+  URL:       https://flywaydb.org
+
+Hibernate ORM (via Spring Data JPA)
+  Licence:   GNU Lesser General Public License v2.1
+  Copyright: Copyright 2006-2024 Red Hat, Inc.
+  URL:       https://hibernate.org/orm
+
+PostgreSQL JDBC Driver (pgjdbc)
+  Licence:   BSD 2-Clause
+  Copyright: Copyright 1997-2024 PostgreSQL Global Development Group
+  URL:       https://jdbc.postgresql.org
+
+H2 Database Engine (test scope only)
+  Licence:   Eclipse Public License 1.0 / Mozilla Public License 2.0
+  Copyright: Copyright 2004-2024 H2 Group
+  URL:       https://h2database.com
+
+Lombok
+  Licence:   MIT License
+  Copyright: Copyright 2009-2024 The Project Lombok Authors
+  URL:       https://projectlombok.org
+
+SLF4J + Logback
+  Licence:   MIT License
+  Copyright: Copyright 2004-2024 QOS.ch
+  URL:       https://www.slf4j.org
+
+Micrometer
+  Licence:   Apache License 2.0
+  Copyright: Copyright 2017-2024 VMware, Inc.
+  URL:       https://micrometer.io
+
+JUnit 5
+  Licence:   Eclipse Public License 2.0
+  Copyright: Copyright 2015-2024 the JUnit Team
+  URL:       https://junit.org/junit5
+
+Mockito
+  Licence:   MIT License
+  Copyright: Copyright 2007-2024 Mockito contributors
+  URL:       https://site.mockito.org
+
+AssertJ
+  Licence:   Apache License 2.0
+  Copyright: Copyright 2009-2024 the original author or authors
+  URL:       https://assertj.github.io/doc
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Standards implemented
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+HL7 FHIR R4                     https://hl7.org/fhir/R4/
+IHE ATNA (Audit Trail)          https://profiles.ihe.net/ITI/TF/Volume1/ch-9.html
+IHE BALP (Basic Audit)          https://profiles.ihe.net/ITI/BALP/
+SMART on FHIR v2.2              https://hl7.org/fhir/smart-app-launch/
+RFC 7662 Token Introspection    https://www.rfc-editor.org/rfc/rfc7662
+RFC 7519 JSON Web Token         https://www.rfc-editor.org/rfc/rfc7519

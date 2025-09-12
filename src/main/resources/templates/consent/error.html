@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Error — AJ FHIR Consent</title>
+  <style>
+    :root{--navy:#1B4F8A;--dark:#0D1F33;--muted:#3D6A8A;--border:#B8D4E8;
+          --bg:#F4F7FB;--surface:#fff;--warn:#854D0E;--warn-lt:#FEF9EC;
+          --sans:-apple-system,BlinkMacSystemFont,'Inter','Segoe UI',sans-serif;--r:12px;--r-xl:20px}
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:var(--sans);background:var(--bg);min-height:100vh;
+         display:flex;align-items:center;justify-content:center;padding:24px}
+    .card{background:var(--surface);border:1.5px solid var(--border);
+          border-radius:var(--r-xl);max-width:480px;width:100%;
+          box-shadow:0 8px 40px rgba(27,79,138,.1);overflow:hidden}
+    .card-header{padding:28px 32px 22px;background:var(--warn-lt);
+                 border-bottom:1.5px solid rgba(133,77,14,.2)}
+    .icon{width:44px;height:44px;border-radius:50%;background:rgba(133,77,14,.12);
+          display:flex;align-items:center;justify-content:center;margin-bottom:14px}
+    h1{font-size:20px;font-weight:800;color:var(--warn);margin-bottom:6px}
+    .sub{font-size:14px;color:var(--warn);opacity:.85;line-height:1.6}
+    .card-body{padding:24px 32px}
+    .detail{font-size:14px;color:var(--muted);line-height:1.7;margin-bottom:20px;
+            padding:14px;background:var(--bg);border-radius:var(--r);
+            border:1px solid var(--border)}
+    .btn{display:inline-block;padding:11px 22px;background:var(--navy);color:#fff;
+         border-radius:var(--r);text-decoration:none;font-size:14px;font-weight:600;
+         transition:background .12s}
+    .btn:hover{background:#133A6A}
+    .ref{font-size:12px;color:var(--muted);margin-top:16px}
+  </style>
+</head>
+<body>
+<div class="card">
+  <div class="card-header">
+    <div class="icon">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#854D0E"
+           stroke-width="2" stroke-linecap="round">
+        <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
+        <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+      </svg>
+    </div>
+    <h1>Authorisation error</h1>
+    <div class="sub">The consent request could not be completed.</div>
+  </div>
+  <div class="card-body">
+    <div class="detail" th:if="${error}" th:text="${error}">
+      An unexpected error occurred during authorisation.
+    </div>
+    <div class="detail" th:unless="${error}">
+      The application requesting access could not be identified.
+      Please contact the application provider or your system administrator.
+    </div>
+    <a href="/" class="btn">Return to home</a>
+    <!-- OBS-2 FIX: replace millisecond timestamp with useful support info.
+         The previous timestamp was not correlated with any server log entry.
+         We now show the Spring Boot error timestamp (if present) and the path,
+         which DOES appear in server access logs and can be looked up by support. -->
+    <p class="ref">
+      If you believe this is an error, contact support with:
+      path <code th:text="${#httpServletRequest != null ? #httpServletRequest.requestURI : '/consent'}">path</code>
+      at <code th:text="${#dates.format(#dates.createNow(), 'HH:mm:ss UTC dd-MM-yyyy')}">time</code>.
+    </p>
+  </div>
+</div>
+</body>
+</html>

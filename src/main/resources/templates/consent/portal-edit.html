@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Edit consent — AJ FHIR Platform</title>
+  <style>
+    :root{--navy:#1B4F8A;--navy-lt:#EBF2FA;--dark:#0D1F33;--text:#2C5070;--muted:#3D6A8A;
+          --dim:#5A8AA8;--border:#B8D4E8;--border-lt:#DDE8F4;--bg:#F4F7FB;--surface:#fff;
+          --sans:-apple-system,BlinkMacSystemFont,'Inter','Segoe UI',sans-serif;--r:12px;--r-xl:20px}
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:var(--sans);background:var(--bg);color:var(--dark);min-height:100vh}
+    .nav{background:var(--surface);border-bottom:1.5px solid var(--border);
+         padding:0 2rem;height:60px;display:flex;align-items:center;justify-content:space-between}
+    .nav-brand{font-size:17px;font-weight:800;color:var(--navy)}
+    .nav-back{font-size:13px;color:var(--muted);text-decoration:none}
+    .nav-back:hover{color:var(--navy)}
+    .page{max-width:680px;margin:0 auto;padding:40px 1.5rem 80px}
+    .page-title{font-size:1.75rem;font-weight:800;color:var(--dark);letter-spacing:-.025em;margin-bottom:6px}
+    .actor-pill{display:inline-block;padding:5px 14px;background:var(--navy-lt);color:var(--navy);
+                border-radius:20px;font-size:14px;font-weight:600;margin-bottom:28px}
+    .flash-error{padding:12px 16px;background:#FEF2F2;border:1.5px solid rgba(185,28,28,.2);
+                 border-radius:var(--r);color:#B91C1C;font-size:14px;margin-bottom:20px}
+    .card{background:var(--surface);border:1.5px solid var(--border);border-radius:var(--r-xl);padding:28px}
+    .field{margin-bottom:22px}
+    .label{display:block;font-size:14px;font-weight:600;color:var(--text);margin-bottom:6px}
+    .label-hint{font-size:12px;font-weight:400;color:var(--dim);margin-left:6px}
+    .input{width:100%;padding:10px 13px;border:1.5px solid var(--border);border-radius:var(--r);
+           font-size:14px;color:var(--dark);background:var(--surface);outline:none;transition:border .12s}
+    .input:focus{border-color:var(--navy)}
+    .resource-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
+    .resource-check{display:flex;align-items:center;gap:8px;padding:9px 12px;
+                    border:1.5px solid var(--border);border-radius:10px;cursor:pointer;
+                    transition:border-color .12s,background .12s}
+    .resource-check:hover{border-color:var(--navy);background:var(--navy-lt)}
+    .resource-check input[type=checkbox]{width:15px;height:15px;accent-color:var(--navy)}
+    .resource-check span{font-size:13px;font-weight:500;color:var(--text)}
+    .select-row{display:flex;gap:10px;margin-bottom:10px}
+    .select-btn{font-size:12px;color:var(--navy);background:none;border:none;padding:0;cursor:pointer;text-decoration:underline}
+    .note-area{width:100%;padding:10px 13px;border:1.5px solid var(--border);border-radius:var(--r);
+               font-size:14px;color:var(--dark);resize:vertical;min-height:80px;outline:none;
+               font-family:var(--sans);transition:border .12s}
+    .note-area:focus{border-color:var(--navy)}
+    .warn-box{background:#FEF9EC;border:1.5px solid rgba(133,77,14,.2);border-radius:var(--r);
+              padding:12px 14px;font-size:13px;color:#854D0E;line-height:1.5;margin-bottom:22px}
+    .btn-row{display:flex;gap:10px;margin-top:28px}
+    .btn-primary{padding:11px 24px;background:var(--navy);color:#fff;border:none;border-radius:10px;
+                 font-size:14px;font-weight:600;cursor:pointer;transition:background .12s}
+    .btn-primary:hover{background:#133A6A}
+    .btn-cancel{padding:11px 20px;background:none;color:var(--muted);border:1.5px solid var(--border);
+                border-radius:10px;font-size:14px;font-weight:500;text-decoration:none;
+                display:inline-flex;align-items:center;transition:border-color .12s}
+    .btn-cancel:hover{border-color:var(--navy);color:var(--navy)}
+  </style>
+</head>
+<body>
+<nav class="nav">
+  <div class="nav-brand">AJ FHIR · My Consents</div>
+  <a th:href="@{/consent/portal}" class="nav-back">← Back to dashboard</a>
+</nav>
+<div class="page">
+  <h1 class="page-title">Edit consent</h1>
+  <div class="actor-pill"
+       th:text="${consent.actorReference != null
+                  ? #strings.replace(consent.actorReference, 'Device/', '')
+                  : 'All applications'}">
+    my-smart-app
+  </div>
+
+  <div class="flash-error" th:if="${errorMessage}" th:text="${errorMessage}"></div>
+
+  <div class="card">
+    <form method="post" th:action="@{/consent/portal/edit/{id}(id=${consent.id})}">
+      <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+
+      <!-- Resource classes -->
+      <div class="field">
+        <label class="label">
+          Data they can access <span class="label-hint">— leave all unchecked for all data</span>
+        </label>
+        <div class="select-row">
+          <button type="button" class="select-btn"
+                  onclick="document.querySelectorAll('.rc-cb').forEach(c=>c.checked=true)">Select all</button>
+          <button type="button" class="select-btn"
+                  onclick="document.querySelectorAll('.rc-cb').forEach(c=>c.checked=false)">Clear</button>
+        </div>
+        <div class="resource-grid">
+          <label class="resource-check" th:each="rc : ${grantableResources}">
+            <input type="checkbox" class="rc-cb" name="resourceClasses" th:value="${rc}"
+                   th:checked="${#lists.contains(consent.resourceClasses, rc)}"/>
+            <span th:text="${rc}">Observation</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Period end -->
+      <div class="field">
+        <label class="label" for="periodEnd">
+          Access expires <span class="label-hint">— cannot extend beyond the original date</span>
+        </label>
+        <input class="input" type="date" id="periodEnd" name="periodEnd"
+               th:value="${consent.periodEnd}" style="max-width:220px"
+               th:max="${consent.periodEnd}"/>
+      </div>
+
+      <!-- Note -->
+      <div class="field">
+        <label class="label" for="note">Note <span class="label-hint">— optional</span></label>
+        <!-- BUG-1 FIX: maxlength aligned with server-side 1024-char DB column limit.
+     Previously 500 caused silent browser truncation with no user feedback. -->
+<textarea class="note-area" id="note" name="note" maxlength="1024"
+                  th:text="${consent.note}"></textarea>
+      </div>
+
+      <div class="warn-box">
+        You can narrow the scope or shorten the expiry. To expand access you will need to
+        revoke this consent and grant a new one.
+      </div>
+
+      <div class="btn-row">
+        <button class="btn-primary" type="submit">Save changes</button>
+        <a th:href="@{/consent/portal}" class="btn-cancel">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+</body>
+</html>

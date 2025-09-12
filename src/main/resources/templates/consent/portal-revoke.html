@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Revoke Access — AJ FHIR Platform</title>
+  <style>
+    :root{--navy:#1B4F8A;--navy-lt:#EBF2FA;--dark:#0D1F33;--text:#2C5070;
+          --muted:#3D6A8A;--border:#B8D4E8;--bg:#F4F7FB;--surface:#fff;
+          --warn:#854D0E;--warn-lt:#FEF9EC;--pass:#0A6058;--pass-lt:#E6F4F0;
+          --sans:-apple-system,BlinkMacSystemFont,'Inter','Segoe UI',sans-serif;--r:12px;--r-xl:20px}
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:var(--sans);background:var(--bg);color:var(--dark);
+         min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+    .card{background:var(--surface);border:1.5px solid var(--border);border-radius:var(--r-xl);
+          max-width:480px;width:100%;box-shadow:0 8px 40px rgba(27,79,138,.1);overflow:hidden}
+    .card-header{padding:28px 32px 22px;border-bottom:1.5px solid var(--border);
+                 background:var(--warn-lt)}
+    .warn-icon{width:44px;height:44px;border-radius:50%;background:rgba(133,77,14,.15);
+               display:flex;align-items:center;justify-content:center;margin-bottom:14px}
+    .card-title{font-size:20px;font-weight:800;color:var(--warn);margin-bottom:6px}
+    .card-sub{font-size:14px;color:var(--warn);opacity:.85;line-height:1.6}
+    .card-body{padding:24px 32px}
+    .detail-row{display:flex;justify-content:space-between;padding:10px 0;
+                border-bottom:1px solid var(--border);font-size:14px}
+    .detail-row:last-of-type{border-bottom:none}
+    .detail-label{color:var(--muted);font-weight:500}
+    .detail-value{color:var(--text);font-weight:600;text-align:right}
+    .reason-field{margin:20px 0}
+    .reason-label{font-size:13px;font-weight:600;color:var(--muted);margin-bottom:8px;display:block}
+    .reason-input{width:100%;padding:10px 12px;border:1.5px solid var(--border);border-radius:var(--r);
+                  font-size:14px;font-family:var(--sans);color:var(--dark);outline:none;transition:border-color .12s}
+    .reason-input:focus{border-color:var(--navy)}
+    .btn-row{display:flex;gap:10px}
+    .btn-revoke{flex:1;padding:13px 20px;background:#B91C1C;color:white;border:none;
+                border-radius:var(--r);font-size:15px;font-weight:600;cursor:pointer;
+                font-family:var(--sans);transition:background .12s}
+    .btn-revoke:hover{background:#991B1B}
+    .btn-cancel{flex:0 0 auto;padding:13px 20px;background:white;color:var(--muted);
+                border:1.5px solid var(--border);border-radius:var(--r);font-size:14px;
+                font-weight:500;cursor:pointer;font-family:var(--sans);text-decoration:none;
+                display:flex;align-items:center;transition:all .12s}
+    .btn-cancel:hover{border-color:var(--navy);color:var(--navy)}
+    .notice{margin-top:16px;font-size:12.5px;color:var(--muted);line-height:1.6}
+  </style>
+</head>
+<body>
+<div class="card">
+  <div class="card-header">
+    <div class="warn-icon">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#854D0E"
+           stroke-width="2" stroke-linecap="round"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+    </div>
+    <div class="card-title">Revoke access?</div>
+    <div class="card-sub">The application will immediately lose access to your health data. This action cannot be undone, but you can re-authorise at any time.</div>
+  </div>
+  <div class="card-body">
+    <div class="detail-row">
+      <span class="detail-label">Application</span>
+      <span class="detail-value" th:text="${consent.actorReference != null ? consent.actorReference : 'All applications'}">Device/app</span>
+    </div>
+    <div class="detail-row">
+      <span class="detail-label">Resources</span>
+      <span class="detail-value"
+            th:text="${#lists.isEmpty(consent.resourceClasses)} ? 'All' : #strings.listJoin(consent.resourceClasses, ', ')">
+        Observation, Patient
+      </span>
+    </div>
+    <div class="detail-row">
+      <span class="detail-label">Status</span>
+      <span class="detail-value" th:text="${consent.provisionType.name()}">permit</span>
+    </div>
+
+    <!-- BUG-2 FIX: moved visual feedback to form onsubmit, not button onclick.
+     The pattern onclick="this.disabled=true; this.form.submit()" caused two problems:
+     1. In Firefox/older Safari, disabling the button before form.submit() cancels
+        the submission silently.
+     2. type="submit" + form.submit() caused a double submission attempt.
+     Fix: onsubmit on the form disables the button AFTER the native submit fires. -->
+<form th:action="@{/consent/portal/revoke/{id}(id=${consent.id})}" method="post"
+      onsubmit="var btn=this.querySelector('.btn-revoke');btn.disabled=true;btn.textContent='Revoking…';">
+      <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+      <div class="reason-field">
+        <label class="reason-label" for="reason">Reason for revocation (optional)</label>
+        <input class="reason-input" id="reason" name="reason" type="text"
+               placeholder="e.g. I no longer use this application"
+               value="Patient requested revocation"/>
+      </div>
+      <div class="btn-row">
+        <button type="submit" class="btn-revoke">
+          Revoke access
+        </button>
+        <a th:href="@{/consent/portal}" class="btn-cancel">Cancel</a>
+      </div>
+    </form>
+
+    <p class="notice">
+      Revoking consent creates an IHE ATNA audit event and updates your FHIR Consent
+      resource status to <code>inactive</code>. Your consent history is preserved.
+    </p>
+  </div>
+</div>
+</body>
+</html>
