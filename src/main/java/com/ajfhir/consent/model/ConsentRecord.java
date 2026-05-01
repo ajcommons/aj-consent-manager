@@ -307,6 +307,10 @@ public class ConsentRecord {
                 continue;
             }
             if ("*".equals(suffix)) {
+                // Wildcard suffix overrides all other scopes, including any
+                // operation letters already added to ops in earlier iterations.
+                // The early return discards the partially-built ops set — correct:
+                // wildcard means no operation restriction. Scope order is irrelevant.
                 this.permittedOperations = "";
                 return;
             }

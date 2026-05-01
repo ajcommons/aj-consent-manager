@@ -5,6 +5,42 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ---
 
+## [1.0.15] — 2026-06-22 — Final line-by-line audit
+
+### Fixed
+
+- **Finding 4 [SEC-2 regression] — Webhook URL logged in delivery failure callbacks:**
+  SEC-2 (v1.0.7) removed webhook URLs from startup validation logs. The `sendAsync()`
+  `.thenAccept()` and `.exceptionally()` callbacks in `ConsentWebhookService.fire()`
+  still logged the URL at WARN on every HTTP error or non-2xx response. A webhook
+  URL containing an embedded API key (e.g. Slack, PagerDuty) would appear in logs
+  on every delivery failure. Fixed: URL replaced with `(URL redacted)` in both
+  callback log messages. Debug-level success log also has URL removed for consistency.
+
+### Documented (no code change — clarifying comments added)
+
+- **Finding 1 — `ConsentService.evaluate()` Step 2 actor filter:**
+  The `.filter(r -> r.getActorReference() == null || r.getActorReference().isBlank())`
+  in Step 2 is intentional — `findActiveForPatient()` returns all active records for
+  the patient regardless of actor, and actor-specific records that didn't match in
+  Step 1 must not match in Step 2. Added comment explaining this so future readers
+  do not remove the filter thinking it is redundant.
+
+- **Finding 2 — `ConsentRecord.derivePermittedOperationsFromScopes()` wildcard early return:**
+  When `.*` is found in a scope list after some operation letters have been added to
+  the `ops` set, the early `return` discards them. This is correct — wildcard means
+  no restriction, overriding any prior letters. Added comment explaining why the
+  partial `ops` set is intentionally discarded and why scope order is irrelevant.
+
+- **Finding 3 — Portal-created consents have no `organisationId`:**
+  `ConsentPortalController.submitGrant()` always passes `null` for `organisationId`.
+  Portal-created consents do not appear in organisation-scoped admin dashboard queries
+  (`getByOrganisation()`). This is intentional — patients grant consent independently
+  of any organisation. Added comment documenting the design decision and describing
+  how to resolve the organisation from the OIDC principal if required.
+
+---
+
 ## [1.0.14] — 2026-06-22 — Webhook blocking send fix
 
 ### Fixed

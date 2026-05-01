@@ -107,6 +107,11 @@ public class ConsentService {
             .findFirst();
 
         // 2. Patient-level fallback — patient-wide records with no actor restriction
+        // The actorReference filter here is intentional: findActiveForPatient() returns ALL
+        // active records for the patient regardless of actorReference. We only want records
+        // with no actor restriction (wildcard patient-level consents). Records with a
+        // specific actor were already tried in Step 1 — if they didn't match there, they
+        // must not match in Step 2 (different actor, different grant).
         if (match.isEmpty()) {
             match = consentRepo.findActiveForPatient(patientId).stream()
                 .filter(r -> r.getActorReference() == null || r.getActorReference().isBlank())
