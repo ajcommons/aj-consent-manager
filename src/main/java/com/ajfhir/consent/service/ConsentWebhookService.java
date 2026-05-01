@@ -179,22 +179,28 @@ public class ConsentWebhookService {
                 httpClient.sendAsync(req, java.net.http.HttpResponse.BodyHandlers.ofString())
                     .thenAccept(resp -> {
                         if (resp.statusCode() >= 200 && resp.statusCode() < 300) {
-                            log.debug("Webhook delivered — event={}, url={}, status={}",
-                                event, url, resp.statusCode());
+                            log.debug("Webhook delivered — event={}, status={}",
+                                event, resp.statusCode());
                         } else {
-                            log.warn("Webhook non-2xx — event={}, url={}, status={}",
-                                event, url, resp.statusCode());
+                            // Finding 4 FIX (SEC-2 regression): URL not logged.
+                            // Webhook URLs may contain embedded API keys/tokens.
+                            // SEC-2 fixed startup logs; these delivery-failure callbacks
+                            // still logged the URL at WARN on every HTTP error.
+                            log.warn("Webhook non-2xx — event={}, status={} (URL redacted)",
+                                event, resp.statusCode());
                         }
                     })
                     .exceptionally(ex -> {
-                        log.warn("Webhook delivery failed — event={}, url={}: {}",
-                            event, url, ex.getMessage());
+                        // URL redacted — may contain embedded credentials (SEC-2)
+                        log.warn("Webhook delivery failed — event={}: {} (URL redacted)",
+                            event, ex.getMessage());
                         return null;
                     });
             } catch (Exception ex) {
                 // URI.create() or request build failed — log and continue
-                log.warn("Webhook request build failed — event={}, url={}: {}",
-                    event, url, ex.getMessage());
+                // URL redacted for consistency with SEC-2 fix (line ~115 onward)
+                log.warn("Webhook request build failed — event={}: {} (URL redacted)",
+                    event, ex.getMessage());
             }
         }
     }
