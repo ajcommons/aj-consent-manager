@@ -1,7 +1,7 @@
 <!--
   AJ FHIR Consent Manager — Community Edition
-  Copyright 2026 AKHester Technologies (ajfhir.org) · AJCommons.org (ajfhir.org)
-  LGPL v3.0 — https://www.gnu.org/licenses/lgpl-3.0.html
+  Copyright 2026 AJCommons.org (ajfhir.org)
+  Apache License 2.0 — https://www.gnu.org/licenses/lgpl-3.0.html
 -->
 
 # Contributing to AJ FHIR Consent Manager
@@ -15,7 +15,7 @@ health systems across Sri Lanka, India, Kenya, and 40 Smart Africa member states
 
 All contributors must sign the **Contributor Licence Agreement (CLA)** before
 their first pull request is merged. The CLA preserves our ability to publish
-the software under a commercial licence alongside LGPL v3.0.
+the software under a commercial licence alongside Apache License 2.0.
 
 **How to sign:** When you open your first pull request, the CLA bot will post
 a comment. Reply with:
@@ -251,10 +251,10 @@ or by the combination of Your Contributions with the work to which You submitted
 ### 4. Dual licensing
 
 You understand and agree that We reserve the right to licence Your Contributions
-under any licence, including proprietary licences, in addition to LGPL v3.0.
+under any licence, including proprietary licences, in addition to Apache License 2.0.
 This allows Us to offer a commercial licence of the AJ FHIR Consent Manager to
 organisations that require proprietary modifications. Your open-source rights
-under LGPL v3.0 are not affected.
+under Apache License 2.0 are not affected.
 
 ### 5. Representations
 

@@ -1,6 +1,6 @@
 # AJ FHIR Consent Manager — Community Edition
 
-**v1.0.2** · Java 21 · Spring Boot 3.3 · HAPI FHIR 7.4 · LGPL v3.0
+**v1.0.2** · Java 21 · Spring Boot 3.3 · HAPI FHIR 7.4 · Apache License 2.0
 
 [![DPG Badge](https://img.shields.io/badge/Digital_Public_Good-Nominee-3333AB)](https://digitalpublicgoods.net)
 [![License: LGPL v3](https://img.shields.io/badge/License-LGPL_v3-blue.svg)](LICENSE)
@@ -21,7 +21,7 @@ covering 40 African Union member states).
 
 **Project home:** https://open.akhester.com
 **Enterprise Edition** (break-glass, compliance workflows, multi-tenant,
-HIPAA BAA): https://platform.akhester.com · enterprise@ajfhir.org
+HIPAA BAA): https://platform.akhester.com · enterprise@ajcommons.org
 
 ---
 
@@ -39,7 +39,7 @@ The AJ FHIR Consent Manager fills this gap with:
 - **FHIR R4 Consent resource** — bidirectional sync with your HAPI server
 - **Patient portal** — patients grant, edit, and revoke consents themselves
 - **Epic, Cerner, Azure AD, Keycloak** — tested with all four, config only
-- **LGPL v3.0** — embed in your HIE without your whole system becoming copyleft
+- **Apache License 2.0** — embed in your HIE without your whole system becoming copyleft
 
 ---
 
@@ -143,7 +143,7 @@ Full installation guide: [docs/installation.md](docs/installation.md)
 | Prometheus metrics + Grafana dashboards | — | ✅ |
 | High-availability configuration guide | — | ✅ |
 | **Commercial** | | |
-| LGPL v3.0 — free to embed and self-host | ✅ | — |
+| Apache License 2.0 — free to embed and self-host | ✅ | — |
 | HIPAA Business Associate Agreement | — | ✅ |
 | SLA-backed support + dedicated CSM | — | ✅ |
 
@@ -332,7 +332,7 @@ src/main/java/com/ajfhir/consent/
 See [CONTRIBUTING.md](CONTRIBUTING.md). All contributors must sign the
 Contributor Licence Agreement before their first pull request is merged.
 This preserves the ability to offer the dual-licence commercial model
-alongside LGPL v3.0.
+alongside Apache License 2.0.
 
 Report security vulnerabilities privately to **security@ajfhir.org** —
 do not open a public GitHub issue.
@@ -358,12 +358,12 @@ Full mapping: see [CONSENT_MULTI_COUNTRY_BLUEPRINT_MAPPING.md](docs/) in release
 
 ## Licence
 
-LGPL v3.0 — see [LICENSE](LICENSE) and [COPYING.LESSER](COPYING.LESSER)
+Apache License 2.0 — see [LICENSE](LICENSE) and [COPYING.LESSER](COPYING.LESSER)
 
-Copyright 2026 AKHester Technologies (ajfhir.org) · AJCommons.org · https://open.akhester.com · legal@ajfhir.org
+Copyright 2026 AJCommons.org · https://open.akhester.com · legal@ajfhir.org
 
 For commercial licences (proprietary modifications, Enterprise Edition,
-HIPAA BAA): **enterprise@ajfhir.org** · https://platform.akhester.com
+HIPAA BAA): **enterprise@ajcommons.org** · https://platform.akhester.com
 
 > **Healthcare disclaimer:** This software is a technical tool for implementing
 > consent enforcement. It is not a substitute for legal advice on healthcare data

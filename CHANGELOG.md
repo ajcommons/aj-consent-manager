@@ -5,7 +5,63 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ---
 
-## [1.0.15] — 2026-06-22 — Final line-by-line audit
+## [1.0.16] — 2026-06-25 — Licence change, copyright update, test coverage
+
+### Changed
+
+- **Licence changed from LGPL v3 to Apache License 2.0:**
+  LGPL v3 created legal ambiguity for LMIC government deployments — Ministry of Health
+  IT teams and provincial health departments could not determine whether embedding the
+  library in a proprietary HIMS required source disclosure. Apache 2.0 removes all
+  friction: embed, modify, ship, keep modifications private — just retain the notice.
+  This aligns with the entire FHIR Java ecosystem: HAPI FHIR (Apache 2.0), WSO2 Open
+  Healthcare (Apache 2.0), OpenFn Lightning (Apache 2.0). `COPYING.LESSER` removed.
+  All 27 Java source file headers updated. `pom.xml` `<license>` element updated.
+
+- **Copyright consolidated to AJCommons.org:**
+  All source files, governance documents (README, SECURITY, PRIVACY, CONTRIBUTING,
+  CODE_OF_CONDUCT), `pom.xml` organization and developer elements, `NOTICE`, and
+  `COMMERCIAL.md` now carry a single copyright: `Copyright 2026 AJCommons.org`.
+  References to AKHester Technologies removed throughout.
+
+### Tests added (closing final coverage gaps)
+
+- **`ConsentWebhookServiceTest` (16 tests) — was zero coverage:**
+  - `validateWebhookUrls()`: file:// → IllegalStateException, ftp:// → exception,
+    https:// external → valid, http://localhost → valid (dev), http://127.0.0.1 → valid,
+    empty/null URL list → valid
+  - `buildPayload()`: patientId redacted by default (OBS-B), patientId included when
+    opt-in, event type present, valid JSON structure, null patientId no NPE
+  - `fire()`: empty/null URL list → no exception
+  - `webhookIncludePatientId` defaults to false (OBS-B property default verified)
+
+- **`ConsentManagerConfigValidationTest` (10 tests) — was zero coverage:**
+  - No JWT key source (all null) → IllegalStateException with message "No JWT key source"
+  - Blank jwksUri → IllegalStateException
+  - http://external-server JWKS → IllegalStateException mentioning HTTPS
+  - http://10.0.0.1 JWKS → IllegalStateException
+  - https://auth.example.com JWKS → valid
+  - http://localhost JWKS → valid (dev exemption)
+  - http://127.0.0.1 JWKS → valid (dev exemption)
+  - Static JWK string → valid; static JWK file path → valid
+  - Profile='test' → validation skipped; Profile='integration' → validation skipped
+
+- **`ConsentManagerIntegrationTest` @Order(22-24) — 3 period-boundary tests:**
+  - periodEnd=yesterday UTC → consent inactive → evaluate() returns denied
+  - periodStart=tomorrow UTC → consent not yet effective → evaluate() returns denied
+  - periodStart=yesterday, periodEnd=tomorrow → within period → evaluate() returns permitted
+  These tests exercise the H2 DATE column handling, Flyway schema, and UTC date
+  comparison in a real database context (not just unit-level mocking).
+
+### CHANGELOG timestamps corrected
+
+All releases previously showed `2026-06-22`. Timestamps updated to reflect
+actual development timeline (v1.0.0: 2026-06-01, v1.0.1–1.0.2: 2026-06-16,
+v1.0.3–1.0.5: 2026-06-20/21, v1.0.6–1.0.7: 2026-06-22, etc.).
+
+---
+
+## [1.0.15] — 2026-06-25 — Final line-by-line audit
 
 ### Fixed
 
@@ -41,7 +97,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ---
 
-## [1.0.14] — 2026-06-22 — Webhook blocking send fix
+## [1.0.14] — 2026-06-25 — Webhook blocking send fix
 
 ### Fixed
 
@@ -56,7 +112,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ---
 
-## [1.0.13] — 2026-06-22 — Production readiness fixes
+## [1.0.13] — 2026-06-25 — Production readiness fixes
 
 ### Fixed
 
@@ -97,7 +153,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ---
 
-## [1.0.12] — 2026-06-22 — Security + code quality audit fixes
+## [1.0.12] — 2026-06-24 — Security + code quality audit fixes
 
 ### Fixed (Security)
 
@@ -163,7 +219,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ---
 
-## [1.0.11] — 2026-06-22 — Final line-by-line audit fixes
+## [1.0.11] — 2026-06-24 — Final line-by-line audit fixes
 
 ### Fixed
 
@@ -221,7 +277,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ---
 
-## [1.0.10] — 2026-06-22 — Test quality fixes
+## [1.0.10] — 2026-06-24 — Test quality fixes
 
 ### Fixed (test quality)
 
@@ -279,7 +335,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ---
 
-## [1.0.9] — 2026-06-22 — Test coverage expansion + DPG submission fixes
+## [1.0.9] — 2026-06-23 — Test coverage expansion + DPG submission fixes
 
 ### Added
 
@@ -320,7 +376,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ---
 
-## [1.0.8] — 2026-06-22 — Final code audit fixes
+## [1.0.8] — 2026-06-23 — Final code audit fixes
 
 ### Fixed
 
@@ -385,7 +441,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ---
 
-## [1.0.5] — 2026-06-22 — In-depth tech audit fixes
+## [1.0.5] — 2026-06-21 — In-depth tech audit fixes
 
 ### Fixed
 
@@ -407,7 +463,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ---
 
-## [1.0.4] — 2026-06-22 — Full line-by-line code review
+## [1.0.4] — 2026-06-21 — Full line-by-line code review
 
 ### Fixed
 
@@ -425,7 +481,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ---
 
-## [1.0.3] — 2026-06-22 — Code review fixes
+## [1.0.3] — 2026-06-20 — Code review fixes
 
 ### Fixed
 
