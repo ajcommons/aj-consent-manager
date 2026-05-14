@@ -1,43 +1,23 @@
-# Commercial Licence
+# Commercial Licensing
 
-The AJ FHIR Consent Manager Community Edition is published under the
-**GNU Lesser General Public Licence v3.0 (LGPL v3.0)**.
+AJ FHIR Consent Manager is free and open source software licensed under the
+**Apache License 2.0** (see LICENSE).
 
-Under LGPL v3.0, you may use and deploy this software freely. If you
-**modify the library itself** and distribute or deploy those modifications,
-you must release them under LGPL v3.0.
+You may use, modify, embed, and distribute this software in any product —
+including proprietary commercial systems — under the Apache 2.0 terms
+without any obligation to disclose your source code.
 
-## When you need a commercial licence
+## Commercial support and Enterprise Edition
 
-A commercial licence is required if you want to:
+AJCommons.org offers commercial support agreements and an Enterprise Edition
+with additional features including:
 
-- Modify the Consent Manager and keep those modifications proprietary
-- Embed the Consent Manager in a proprietary product you distribute
-- Use the Enterprise Edition features (break-glass, compliance workflows,
-  multi-tenant, HIPAA BAA, certified EHR connectors)
-- Receive a signed HIPAA Business Associate Agreement (BAA)
-- Access SLA-backed support and dedicated implementation assistance
+- Automatic break-glass emergency access grant with compliance review workflow
+- POPIA §23 right-to-erasure request management
+- Breach notification integration (§22)
+- Multi-tenant administration console
+- Priority security patches and SLA-backed support
 
-## Enterprise Edition features
+**Contact:** enterprise@ajcommons.org | https://ajcommons.org
 
-| Feature | Community (LGPL) | Enterprise (Commercial) |
-|---|---|---|
-| Core enforcement interceptor | ✅ | ✅ |
-| Patient portal | ✅ | ✅ |
-| IHE ATNA audit trail | ✅ | ✅ |
-| REST API | ✅ | ✅ |
-| Break-glass emergency access | — | ✅ |
-| Compliance audit export (PDF/CSV) | — | ✅ |
-| Consent policy approval workflow | — | ✅ |
-| Proxy / guardian consent | — | ✅ |
-| Multi-tenant with row-level isolation | — | ✅ |
-| Prometheus metrics + Grafana dashboards | — | ✅ |
-| HIPAA Business Associate Agreement | — | ✅ |
-| SLA-backed support | — | ✅ |
-| Certified EHR connector profiles | — | ✅ |
-
-## Contact
-
-**enterprise@ajfhir.org** · **https://akhester.com**
-
-We typically respond within 1 business day.
+Copyright 2026 AJCommons.org

@@ -14,7 +14,7 @@
 
   <groupId>org.ajfhir</groupId>
   <artifactId>ajfhir-consent-manager</artifactId>
-  <version>1.0.15</version>
+  <version>1.0.16</version>
   <packaging>jar</packaging>
   <name>AJ FHIR Consent Manager — Community Edition</name>
   <description>
@@ -28,33 +28,22 @@
 
   <licenses>
     <license>
-      <name>GNU Lesser General Public License v3.0</name>
-      <url>https://www.gnu.org/licenses/lgpl-3.0.html</url>
+      <name>Apache License, Version 2.0</name>
+      <url>https://www.apache.org/licenses/LICENSE-2.0</url>
       <distribution>repo</distribution>
-      <comments>
-        Community Edition — free to embed in proprietary systems via LGPL linking exception.
-        Enterprise Edition available under commercial licence from AKHester Technologies.
-      </comments>
     </license>
   </licenses>
 
   <organization>
-    <name>AKHester Technologies / AJCommons.org</name>
-    <url>https://ajfhir.org</url>
+    <name>AJCommons.org</name>
+    <url>https://ajcommons.org</url>
   </organization>
 
   <developers>
     <developer>
-      <id>akhester</id>
-      <name>AKHester Technologies</name>
-      <email>enterprise@ajfhir.org</email>
-      <organization>AKHester Technologies</organization>
-      <organizationUrl>https://akhester.com</organizationUrl>
-    </developer>
-    <developer>
       <id>ajcommons</id>
       <name>AJCommons.org</name>
-      <email>contact@ajcommons.org</email>
+      <email>enterprise@ajcommons.org</email>
       <organization>AJCommons.org</organization>
       <organizationUrl>https://ajcommons.org</organizationUrl>
     </developer>
@@ -64,7 +53,7 @@
     <connection>scm:git:https://github.com/AKHester-Technologies/ajfhir-consent-manager.git</connection>
     <developerConnection>scm:git:git@github.com:AKHester-Technologies/ajfhir-consent-manager.git</developerConnection>
     <url>https://github.com/AKHester-Technologies/ajfhir-consent-manager</url>
-    <tag>v1.0.15</tag>
+    <tag>v1.0.16</tag>
   </scm>
 
   <issueManagement>

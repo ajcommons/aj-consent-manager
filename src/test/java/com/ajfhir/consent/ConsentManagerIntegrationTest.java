@@ -508,6 +508,77 @@ class ConsentManagerIntegrationTest {
             "ConsentEnforcementInterceptor must be in context");
     }
 
+
+    // ── Gap 3: period boundary in integration context ─────────────────────
+
+    @Test @Order(22)
+    @DisplayName("22. Expired consent (periodEnd=yesterday UTC) → decision denied")
+    void expiredConsent_isEffective_false_decisionDenied() {
+        // Create a consent that expired yesterday in UTC
+        com.ajfhir.consent.dto.CreateConsentRequest req =
+            new com.ajfhir.consent.dto.CreateConsentRequest(
+                "Patient/period-test", "Device/app", "permit",
+                java.util.List.of(), java.util.List.of(),
+                null,                                          // periodStart
+                java.time.LocalDate.now(java.time.ZoneOffset.UTC).minusDays(1), // periodEnd=yesterday
+                "patient", null, null, null);
+
+        consentService.create(req);
+
+        // isEffective() uses LocalDate.now(UTC).isAfter(periodEnd) — must return false
+        com.ajfhir.consent.dto.ConsentDecisionResult result = consentService.evaluate(
+            "Patient/period-test", "Device/app", "Observation", "GET");
+
+        assertThat(result.isPermitted())
+            .as("Consent with periodEnd=yesterday must not be effective")
+            .isFalse();
+        assertThat(result.getReason())
+            .as("Reason should mention no active consent")
+            .contains("No active consent");
+    }
+
+    @Test @Order(23)
+    @DisplayName("23. Future consent (periodStart=tomorrow UTC) → decision denied")
+    void futureConsent_notYetEffective_decisionDenied() {
+        com.ajfhir.consent.dto.CreateConsentRequest req =
+            new com.ajfhir.consent.dto.CreateConsentRequest(
+                "Patient/future-test", "Device/app", "permit",
+                java.util.List.of(), java.util.List.of(),
+                java.time.LocalDate.now(java.time.ZoneOffset.UTC).plusDays(1), // starts tomorrow
+                null,
+                "patient", null, null, null);
+
+        consentService.create(req);
+
+        com.ajfhir.consent.dto.ConsentDecisionResult result = consentService.evaluate(
+            "Patient/future-test", "Device/app", "Observation", "GET");
+
+        assertThat(result.isPermitted())
+            .as("Consent with periodStart=tomorrow must not be effective yet")
+            .isFalse();
+    }
+
+    @Test @Order(24)
+    @DisplayName("24. Active consent within valid period → decision permitted")
+    void validPeriod_isEffective_decisionPermitted() {
+        com.ajfhir.consent.dto.CreateConsentRequest req =
+            new com.ajfhir.consent.dto.CreateConsentRequest(
+                "Patient/valid-period-test", "Device/app", "permit",
+                java.util.List.of(), java.util.List.of(),
+                java.time.LocalDate.now(java.time.ZoneOffset.UTC).minusDays(1), // started yesterday
+                java.time.LocalDate.now(java.time.ZoneOffset.UTC).plusDays(1),  // ends tomorrow
+                "patient", null, null, null);
+
+        consentService.create(req);
+
+        com.ajfhir.consent.dto.ConsentDecisionResult result = consentService.evaluate(
+            "Patient/valid-period-test", "Device/app", "Observation", "GET");
+
+        assertThat(result.isPermitted())
+            .as("Consent within valid period must be effective")
+            .isTrue();
+    }
+
     @Test @Order(21)
     @DisplayName("21. Break-glass audit: queryable by event_type for compliance review")
     @WithMockUser(username = "admin", roles = {"HIE_ADMIN", "ADMIN"})
