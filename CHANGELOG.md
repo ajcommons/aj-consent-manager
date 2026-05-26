@@ -5,6 +5,58 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ---
 
+## [1.0.17] — 2026-06-25 — CI pipeline, OpenAPI spec, security test fix
+
+### Added
+
+- **GitHub Actions CI pipeline** (`.github/workflows/ci.yml`):
+  Three jobs run on every push to `main`/`develop` and on every PR:
+  - `build-and-test` — runs all 371 tests with `mvn -B verify -Dspring.profiles.active=test`
+    against H2 in-memory; uploads Surefire report as artifact
+  - `security-scan` — OWASP dependency-check with `failBuildOnCVSS=9`;
+    `.owasp-suppressions.xml` added for known false positives
+  - `docker-build` — verifies the Dockerfile builds without error
+
+- **OpenAPI 3.0 specification** (SpringDoc `2.6.0`):
+  - `OpenApiConfig.java` bean: title, version, description, contact, Apache 2.0 licence,
+    two servers (localhost + production template), Bearer JWT security scheme,
+    optional SMART on FHIR OAuth2 authorization code flow
+  - `application.yml`: `springdoc.packages-to-scan=com.ajfhir.consent.controller`,
+    `paths-to-match=/api/consent/**` — REST API only, not FHIR or portal
+  - `ConsentSecurityConfig` Chain 2: `/v3/api-docs/**` and `/swagger-ui/**` permit-all
+  - `ConsentApiController`: `@Tag`, `@Operation`, `@ApiResponses` on create, evaluate,
+    revoke, and admin stats endpoints
+  - Swagger UI available at `/swagger-ui/index.html` when running locally
+
+- **Portal E2E test plan** (`docs/e2e-test-plan.md`, 35 scenarios):
+  Framework recommendation: Playwright (Java) with WireMock OIDC stub.
+  Seven test suites: authentication, dashboard, grant, edit, revoke,
+  history/detail, error handling. Base class pattern, CSRF testing note,
+  Maven profile integration, estimated 6.5 days effort.
+  Note on why Playwright is preferred over Selenium for this stack.
+
+### Fixed
+
+- **`ConsentSecurityConfigTest` — replaced static file-content check with real
+  runtime Spring Security tests** (1 → 8 tests):
+  The previous test read the source file as a string and compared character positions.
+  It verified the source text but never booted Spring Security at all.
+  Replaced with `@SpringBootTest + MockMvc` tests that actually exercise the
+  security filter chains at runtime:
+  - Unauthenticated GET `/api/consent/admin/stats` → 401 (verified)
+  - CLINICIAN GET `/api/consent/admin/stats` → 403 (SEC-A regression: admin rule first)
+  - ADMIN GET `/api/consent/admin/stats` → not 403 (passes through filter chain)
+  - Unauthenticated GET `/api/consent/1` → 401
+  - CLINICIAN GET `/api/consent/patient/{id}` → not 403
+  - GET `/v3/api-docs` → not 401 (permit-all)
+  - GET `/fhir/metadata` → not 401 (permit-all)
+  - Static rule-order check retained alongside runtime tests for documentation value
+
+- **`ConsentFhirSyncService` last PHI log line** — `log.info("FHIR Consent created ...
+  patientId={}")` moved to DEBUG (was missed in earlier PHI sweep).
+
+---
+
 ## [1.0.16] — 2026-06-25 — Licence change, copyright update, test coverage
 
 ### Changed

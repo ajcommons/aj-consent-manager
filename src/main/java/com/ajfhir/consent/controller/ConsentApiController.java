@@ -30,6 +30,12 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 import java.util.List;
 
@@ -40,6 +46,10 @@ import java.util.List;
  * of the JPA entity. The raw entity is never serialised to JSON, preventing
  * accidental exposure of internal fields (version, fhirConsentId, organisationId).
  */
+@Tag(name = "Consent Manager",
+     description = "CRUD operations and consent enforcement evaluation. "
+                 + "All endpoints require a Bearer JWT. "
+                 + "Evaluate requires SYSTEM or ADMIN; all others require CLINICIAN or ADMIN.")
 @RestController
 @RequestMapping("/api/consent")
 public class ConsentApiController {
@@ -54,6 +64,15 @@ public class ConsentApiController {
 
     // ── CRUD ───────────────────────────────────────────────────────────────
 
+    @Operation(summary = "Create consent record",
+               description = "Creates a new SMART on FHIR consent record. "
+                           + "Automatically syncs to HAPI FHIR and fires webhook events.")
+    @ApiResponses({
+        @ApiResponse(responseCode = "201", description = "Consent created"),
+        @ApiResponse(responseCode = "400", description = "Validation failure"),
+        @ApiResponse(responseCode = "401", description = "Missing or invalid Bearer token"),
+        @ApiResponse(responseCode = "403", description = "Insufficient role")
+    })
     @PostMapping
     @PreAuthorize("hasAnyRole('CLINICIAN','ADMIN')")
     public ResponseEntity<ConsentRecordView> create(
@@ -107,6 +126,8 @@ public class ConsentApiController {
             .orElse(ResponseEntity.notFound().build());
     }
 
+    @Operation(summary = "Revoke a consent record",
+               description = "Sets status to inactive. Fires webhook and syncs FHIR resource.")
     @PostMapping("/{id}/revoke")
     @PreAuthorize("hasAnyRole('CLINICIAN','ADMIN')")
     public ResponseEntity<ConsentRecordView> revoke(
@@ -124,6 +145,16 @@ public class ConsentApiController {
 
     // ── Decision evaluation ────────────────────────────────────────────────
 
+    @Operation(summary = "Evaluate consent decision",
+               description = "Called by JamGateway on every FHIR request. "
+                           + "Returns permit/deny decision based on the 4-stage cascade. "
+                           + "Requires SYSTEM or ADMIN role.")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Decision returned (may be permit or deny)"),
+        @ApiResponse(responseCode = "401", description = "Missing or invalid Bearer token"),
+        @ApiResponse(responseCode = "403", description = "Insufficient role — SYSTEM or ADMIN required")
+    })
+    @SecurityRequirement(name = "bearerAuth")
     @PostMapping("/evaluate")
     @PreAuthorize("hasRole('SYSTEM') or hasRole('ADMIN')")
     public ResponseEntity<ConsentDecisionResult> evaluate(
@@ -181,6 +212,8 @@ public class ConsentApiController {
         return ResponseEntity.ok(views);
     }
 
+    @Operation(summary = "Platform-wide consent statistics",
+               description = "Returns active count, inactive count, and total decisions. ADMIN only.")
     @GetMapping("/admin/stats")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ConsentStats> getStats() {
