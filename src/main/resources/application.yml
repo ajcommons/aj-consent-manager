@@ -91,6 +91,24 @@ spring:
 
   thymeleaf:
     prefix:   classpath:/templates/
+
+# ── OpenAPI / Swagger UI ────────────────────────────────────────────────
+springdoc:
+  api-docs:
+    path: /v3/api-docs         # JSON spec — permit-all in security config
+    enabled: true
+  swagger-ui:
+    path: /swagger-ui/index.html
+    enabled: true
+    oauth:
+      client-id: ${PORTAL_CLIENT_ID:consent-manager-portal}
+    tags-sorter: alpha
+    operations-sorter: alpha
+  # Only document the REST API — not FHIR (has its own /fhir/metadata)
+  # and not the portal (Thymeleaf, not REST)
+  packages-to-scan: com.ajfhir.consent.controller
+  paths-to-match: /api/consent/**
+
     suffix:   .html
     encoding: UTF-8
     cache:    true

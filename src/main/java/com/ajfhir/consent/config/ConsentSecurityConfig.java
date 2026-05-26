@@ -109,6 +109,12 @@ public class ConsentSecurityConfig {
             .csrf(csrf -> csrf.disable())
             .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
+                // Swagger UI and OpenAPI spec — permit-all for developer convenience.
+                // These endpoints expose no sensitive data (no patient records).
+                // Disable in production if you don't want the spec publicly visible
+                // by setting springdoc.swagger-ui.enabled=false in application.yml.
+                .requestMatchers("/v3/api-docs/**", "/swagger-ui/**",
+                                 "/swagger-ui/index.html").permitAll()
                 // SEC-A FIX: /api/consent/admin/** must come BEFORE /api/consent/**.
                 // Spring Security evaluates rules in declaration order, stopping at the first
                 // match. Previously, GET /api/consent/** (CLINICIAN|ADMIN) matched first,
