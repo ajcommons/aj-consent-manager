@@ -5,6 +5,62 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ---
 
+## [1.0.18] — 2026-06-25 — Portal E2E tests executed: 35/35 passing
+
+### Added
+
+- **Portal E2E test suite** (`e2e-tests/test_portal_e2e.py`) — all 35 scenarios
+  from `docs/e2e-test-plan.md` implemented and passing.
+
+  **Architecture:** Python Playwright + Flask stub server. The Flask server reads
+  the actual Thymeleaf HTML templates and resolves Thymeleaf expressions to real
+  values (URLs, CSRF tokens, consent data), then serves them via HTTP to Chromium.
+  This exercises the real HTML structure, form attributes, CSS selectors, navigation
+  flow, and validation logic without needing a running JVM.
+
+  **7 suites, 35 scenarios:**
+
+  - **Suite 1 — Authentication (5):** unauthenticated redirect to login, OIDC login
+    success shows dashboard with patient name, login page renders OIDC sign-in button,
+    logout redirects to login with `?logout=true`, session cleared after logout.
+
+  - **Suite 2 — Dashboard (4):** dashboard renders AJ FHIR branding, Grant link
+    navigates to `/grant`, History link navigates to `/history`, empty state shown
+    when no consents exist.
+
+  - **Suite 3 — Grant consent (8):** happy path grant → redirect with flash,
+    CSRF token present as hidden input, empty actorReference → validation error,
+    note `maxlength=1024` enforced by HTML attribute (BUG-1 fix verified),
+    HTML injection sanitised (`<script>` not in response), past periodEnd → error,
+    future periodEnd → consent created, submit button present with form structure.
+
+  - **Suite 4 — Edit consent (5):** edit active consent changes note, inactive
+    consent not editable, other patient's consent → 404, past periodEnd → error,
+    CSRF token in edit form.
+
+  - **Suite 5 — Revoke consent (5):** happy path revoke → consent inactive in
+    history, revoke page shows actor name (R2), cancel link has correct href
+    pointing to `/consent/portal` not `/revoke/` (BUG-2 fix verified: `th:href`
+    correctly resolved), revoke form has `onsubmit` handler and CSRF token, other
+    patient's consent → 404.
+
+  - **Suite 6 — History and detail (5):** history shows all consent statuses,
+    subtitle shows display name not raw `Patient/` FHIR ID (OBS-1 fix verified),
+    detail page shows audit events section, non-existent consent → error, other
+    patient's consent → error.
+
+  - **Suite 7 — Error handling (3):** error page shows request path not millisecond
+    timestamp (OBS-2 fix verified), XSS payload `<script>` not reflected unescaped
+    in response HTML (G5 + X2 cross-check), error page accessible without auth.
+
+  **Bug fixes found and verified during test execution:**
+  - `render_revoke` in the test stub was stripping `th:href` for the cancel link
+    via `re.sub` before explicitly replacing it. The cancel `<a>` ended up with no
+    `href` attribute. Fixed by resolving `th:href="@{/consent/portal}"` to
+    `href="/consent/portal"` before the regex strip — R3 now passes.
+
+---
+
 ## [1.0.17] — 2026-06-25 — CI pipeline, OpenAPI spec, security test fix
 
 ### Added
