@@ -5,6 +5,47 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ---
 
+## [1.0.19] — 2026-06-25 — TokenClaimsExtractor refactored into three focused classes
+
+### Refactored
+
+**`TokenClaimsExtractor.java` split into three single-responsibility classes** —
+the only class in the codebase that exceeded its natural size (580 lines,
+five distinct responsibilities). Now three focused classes of 200-253 lines each:
+
+- **`JwksKeySourceBuilder.java`** (253 lines) — JWKS key source selection and
+  JWT processor construction. Responsibilities:
+  - `buildKeySource()`: selects from four key sources in priority order
+    (JWKS URI → static JWK JSON → JWK file → ephemeral RSAKey bean)
+  - `buildPrimaryProcessor()`: constructs the main JWT processor with configured
+    iss/aud validation and composite RSA+EC key selector (Nimbus 9.x compatible)
+  - `buildProcessorForIssuer()`: CE multi-issuer support — per-trusted-issuer processors
+  - `attachCompositeKeySelector()`: private — RSA+EC key selector lambda (Nimbus 9.x fix)
+
+- **`TokenIntrospector.java`** (206 lines) — RFC 7662 opaque token introspection.
+  Responsibilities:
+  - `isConfigured()`: fast check called by orchestrator before HTTP round-trip
+  - `introspect()`: POST to introspection endpoint, validate `active` flag,
+    extract patient and actor claims
+  - `validateActiveFlag()`: SEC-W3 fix — whitespace normalisation before checking
+  - `extractJsonString()`: flat JSON string extraction (MINOR-3 limitation documented)
+  - Constructor owns the shared `HttpClient` singleton (reused across calls)
+  - DESIGN-B documented in class Javadoc (blocking call on servlet thread)
+
+- **`TokenClaimsExtractor.java`** (236 lines, was 580) — thin orchestrator only.
+  Responsibilities:
+  - Constructor: delegates processor construction to `JwksKeySourceBuilder`
+  - `extract()`: tries JWT processors → introspection → throws with all errors logged
+  - `extractFromClaims()`: maps `JWTClaimsSet` to `TokenClaims` record
+  - `resolveActorReference()`: actor resolution priority order (client_id → azp → aud → sub → UNKNOWN)
+  - Owns the `TokenClaims` record and `TokenExtractionException` (both imported by callers)
+
+**All 25 existing `TokenClaimsExtractorTest` tests pass unchanged** — the public API
+(`TokenClaimsExtractor.extract()`, `TokenClaims`, `TokenExtractionException`) is
+identical. No breaking changes.
+
+---
+
 ## [1.0.18] — 2026-06-25 — Portal E2E tests executed: 35/35 passing
 
 ### Added
