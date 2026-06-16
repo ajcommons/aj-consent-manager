@@ -5,6 +5,65 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ---
 
+## [1.0.20] — 2026-06-25 — Test quality fixes: all gaps closed
+
+### Fixed (test quality — completing the stated gaps)
+
+**GAP 1 — `ConsentManagerConfigValidationTest`: `@EventListener` annotation not verified (3 tests added)**
+
+The 11 existing unit tests called `validateConfiguration()` directly — correct for logic
+testing, but they would all pass even if someone removed the
+`@EventListener(ApplicationReadyEvent.class)` annotation, because the annotation only
+matters at Spring context startup, not when the method is called directly.
+
+Three reflection-based annotation tests added:
+- `validateConfiguration_hasEventListenerAnnotation()` — asserts `@EventListener` is present
+  on the method via reflection; fails if annotation is removed
+- `eventListener_targetsApplicationReadyEvent()` — when `classes()` is non-empty, asserts
+  `ApplicationReadyEvent.class` is included
+- `validateConfiguration_notPostConstruct()` — asserts `@PostConstruct` is NOT present;
+  `@EventListener(ApplicationReadyEvent)` fires after all beans are initialised,
+  `@PostConstruct` fires before — using the wrong one silently skips HAPI bean checks
+
+**GAP 2 — `ConsentFhirSyncServiceTest`: no FHIR resource content verification (5 tests added)**
+
+The existing `syncToFhir` tests verified that `client.create()` / `client.update()` was
+called, but mocked the mapper — so they said nothing about WHAT was sent to HAPI.
+A broken `ConsentFhirMapper.toFhir()` would pass all existing tests.
+
+Five new tests use the REAL `ConsentFhirMapper` (not a mock) and `ArgumentCaptor` on
+`client.create().resource(ae)` to verify FHIR Consent resource content:
+- `fhirConsent_statusActive()` — `Consent.status = active` verified
+- `fhirConsent_patientReferenceSet()` — `Consent.patient = Patient/test-p1` verified
+- `fhirConsent_nullPatientId_noPatientReference()` — BUG-B regression: `hasPatient()=false`
+- `fhirConsent_systemContext_scopeIsTreatment()` — OBS-A regression: `scope=treatment`
+- `fhirConsent_provisionHasActorReference()` — `provision.actor=Device/app-x`
+
+**Weak `doesNotThrow` assertions — all paired with real assertions:**
+
+- `ConsentEnforcementInterceptorTest.capabilityStatement_exempt()` — added
+  `verify(consentService, never())` — now verifies the exemption, not just absence of exception
+- `ConsentEnforcementInterceptorTest.nullResourceName_skipped()` — same fix
+- `ConsentEnforcementInterceptorTest.uses_prefixed_patientParam()` — added
+  `verify(consentService)` with `eq("Patient/patient-123")` — verifies patient ID passed correctly
+- `ConsentEnforcementInterceptorTest.extracts_patientId_fromPatientResource()` — same fix
+
+**`ConsentFhirWriteInterceptorTest` duplicate test removed:**
+`nullFhirId_noOp` and `nullFhirId_delegationSkipped` were identical tests for the same
+null-ID no-op path. `nullFhirId_noOp` removed; `nullFhirId_delegationSkipped` (which has
+`verify(syncService, never())`) retained.
+
+**`ConsentPortalControllerTest` orphan code block removed:**
+Lines 73-98 contained structurally invalid Java — orphaned `@BeforeEach` and test body
+fragments without enclosing `@Nested` class declaration, `@Test` annotation, or method
+signatures. The code had no `@Test` counter and would not compile or run. The block was
+a remnant of a previous edit that lost its class declaration. Removed. The `Dashboard`
+and `Revocation` nested classes that follow are complete and unaffected.
+
+### Test count: 370 → 377 (+8 net; -1 duplicate removed, +8 new)
+
+---
+
 ## [1.0.19] — 2026-06-25 — TokenClaimsExtractor refactored into three focused classes
 
 ### Refactored

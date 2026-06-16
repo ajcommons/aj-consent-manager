@@ -164,4 +164,62 @@ class ConsentManagerConfigValidationTest {
             assertThatCode(this::runValidation).doesNotThrowAnyException();
         }
     }
+
+    // ── @EventListener annotation regression ─────────────────────────────
+
+    /**
+     * GAP 1 FIX: Previously the test suite called validateConfiguration()
+     * directly (correct for logic testing) but had no test that the
+     * @EventListener(ApplicationReadyEvent.class) annotation is present.
+     * If someone accidentally removes the annotation, validation silently
+     * never fires at startup — and all 11 existing unit tests still pass
+     * because they call the method directly.
+     *
+     * This reflection-based test catches that regression.
+     */
+    @Nested @DisplayName("@EventListener annotation must be present on validateConfiguration()")
+    class EventListenerAnnotationTest {
+
+        @Test @DisplayName("validateConfiguration() is annotated with @EventListener")
+        void validateConfiguration_hasEventListenerAnnotation() throws Exception {
+            var method = ConsentManagerConfig.class.getDeclaredMethod("validateConfiguration");
+            var annotation = method.getAnnotation(
+                org.springframework.context.event.EventListener.class);
+            assertThat(annotation)
+                .as("validateConfiguration() must have @EventListener — " +
+                    "removing it means startup validation never fires")
+                .isNotNull();
+        }
+
+        @Test @DisplayName("@EventListener targets ApplicationReadyEvent")
+        void eventListener_targetsApplicationReadyEvent() throws Exception {
+            var method = ConsentManagerConfig.class.getDeclaredMethod("validateConfiguration");
+            var annotation = method.getAnnotation(
+                org.springframework.context.event.EventListener.class);
+            assertThat(annotation).isNotNull();
+            Class<?>[] classes = annotation.classes();
+            // classes() may be empty (defaults to method param type) or explicit
+            // Either way, the annotation must be present (checked above).
+            // When classes() is non-empty, verify ApplicationReadyEvent is included.
+            if (classes.length > 0) {
+                assertThat(classes)
+                    .as("@EventListener must target ApplicationReadyEvent")
+                    .contains(org.springframework.boot.context.event.ApplicationReadyEvent.class);
+            }
+        }
+
+        @Test @DisplayName("validateConfiguration() has no @PostConstruct — fires after beans ready")
+        void validateConfiguration_notPostConstruct() throws Exception {
+            // @PostConstruct fires before all beans are fully initialized.
+            // @EventListener(ApplicationReadyEvent) fires after — allowing
+            // the HAPI FhirContext and all @Bean dependencies to be ready first.
+            var method = ConsentManagerConfig.class.getDeclaredMethod("validateConfiguration");
+            var postConstruct = method.getAnnotation(jakarta.annotation.PostConstruct.class);
+            assertThat(postConstruct)
+                .as("validateConfiguration() must NOT use @PostConstruct — " +
+                    "use @EventListener(ApplicationReadyEvent.class) instead")
+                .isNull();
+        }
+    }
+
 }

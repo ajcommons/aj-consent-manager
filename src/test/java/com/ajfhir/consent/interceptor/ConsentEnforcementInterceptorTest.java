@@ -153,16 +153,20 @@ class ConsentEnforcementInterceptorTest {
             verify(consentService, never()).evaluate(any(), any(), any(), any(), any(), any(), any());
         }
 
-        @Test @DisplayName("CapabilityStatement is exempt")
+        @Test @DisplayName("CapabilityStatement is exempt — consentService never called")
         void capabilityStatement_exempt() {
             when(requestDetails.getResourceName()).thenReturn("CapabilityStatement");
             assertThatNoException().isThrownBy(() -> interceptor.enforceConsent(requestDetails));
+            // Must not evaluate consent for exempt resources
+            verify(consentService, never()).evaluate(any(), any(), any(), any(), any(), any(), any());
         }
 
-        @Test @DisplayName("null resource name skipped")
+        @Test @DisplayName("null resource name skipped — consentService never called")
         void nullResourceName_skipped() {
             when(requestDetails.getResourceName()).thenReturn(null);
             assertThatNoException().isThrownBy(() -> interceptor.enforceConsent(requestDetails));
+            // Null resource name must be skipped silently — never evaluate consent
+            verify(consentService, never()).evaluate(any(), any(), any(), any(), any(), any(), any());
         }
     }
 
@@ -236,6 +240,9 @@ class ConsentEnforcementInterceptorTest {
                 .thenReturn(ConsentDecisionResult.builder().permitted(true).build());
 
             assertThatNoException().isThrownBy(() -> interceptor.enforceConsent(requestDetails));
+            // Verify the already-prefixed patient ID was passed through correctly
+            verify(consentService).evaluate(
+                eq("Patient/patient-123"), any(), any(), any(), any(), any(), any());
         }
 
         @Test
@@ -272,6 +279,9 @@ class ConsentEnforcementInterceptorTest {
                 .thenReturn(ConsentDecisionResult.builder().permitted(true).build());
 
             assertThatNoException().isThrownBy(() -> interceptor.enforceConsent(requestDetails));
+            // Verify Patient resource ID was extracted and passed as patientId
+            verify(consentService).evaluate(
+                eq("Patient/patient-123"), any(), eq("Patient"), any(), any(), any(), any());
         }
     }
 
