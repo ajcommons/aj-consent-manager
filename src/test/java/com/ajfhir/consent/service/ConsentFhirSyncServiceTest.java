@@ -388,4 +388,166 @@ class ConsentFhirSyncServiceTest {
         }
     }
 
+
+    // ── GAP 2: FHIR resource content verification ─────────────────────────
+    //
+    // The existing syncToFhir tests verify that client.create()/update() is called
+    // but mock the mapper — so they say nothing about WHAT is sent to HAPI.
+    // These tests use the REAL ConsentFhirMapper (not a mock) and capture the
+    // actual FHIR Consent resource to verify its content.
+    //
+    // This directly closes the "syncToFhir outbound FHIR write content" gap:
+    // a broken toFhir() implementation would be caught here even if the sync
+    // machinery itself is working.
+
+    @Nested @DisplayName("GAP 2: FHIR Consent resource content sent to HAPI")
+    class FhirResourceContentTest {
+
+        private ConsentFhirSyncService realMapperService;
+        private com.ajfhir.consent.service.ConsentFhirMapper realMapper;
+
+        @BeforeEach
+        void setUpWithRealMapper() {
+            // Use the REAL mapper — not a mock — so resource content is verified
+            realMapper = new com.ajfhir.consent.service.ConsentFhirMapper();
+            ConsentManagerProperties props = new ConsentManagerProperties();
+            props.setFhirBaseUrl("http://localhost:8080/fhir");
+            when(fhirCtx.newRestfulGenericClient(any())).thenReturn(client);
+            realMapperService = new ConsentFhirSyncService(fhirCtx, realMapper, repo, props);
+        }
+
+        @Test @DisplayName("FHIR Consent.status is active when ConsentRecord.status=active")
+        void fhirConsent_statusActive() {
+            com.ajfhir.consent.model.ConsentRecord record = buildRecord("Patient/p1", null);
+            record.setStatus(com.ajfhir.consent.model.ConsentRecord.ConsentStatus.active);
+            when(repo.findById(1L)).thenReturn(java.util.Optional.of(record));
+
+            var createTyped = mock(ca.uhn.fhir.rest.gclient.ICreateTyped.class);
+            when(client.create()).thenReturn(createTyped);
+            when(createTyped.resource(any())).thenReturn(createTyped);
+            var outcome = new ca.uhn.fhir.rest.api.MethodOutcome();
+            outcome.setId(new org.hl7.fhir.r4.model.IdType("Consent", "content-test-001"));
+            when(createTyped.execute()).thenReturn(outcome);
+
+            realMapperService.syncToFhir(1L);
+
+            org.mockito.ArgumentCaptor<org.hl7.fhir.r4.model.Consent> captor =
+                org.mockito.ArgumentCaptor.forClass(org.hl7.fhir.r4.model.Consent.class);
+            verify(createTyped).resource(captor.capture());
+
+            assertThat(captor.getValue().getStatus().toCode()).isEqualTo("active");
+        }
+
+        @Test @DisplayName("FHIR Consent.patient is set from patientId when non-null")
+        void fhirConsent_patientReferenceSet() {
+            com.ajfhir.consent.model.ConsentRecord record = buildRecord("Patient/test-p1", null);
+            when(repo.findById(1L)).thenReturn(java.util.Optional.of(record));
+
+            var createTyped = mock(ca.uhn.fhir.rest.gclient.ICreateTyped.class);
+            when(client.create()).thenReturn(createTyped);
+            when(createTyped.resource(any())).thenReturn(createTyped);
+            var outcome = new ca.uhn.fhir.rest.api.MethodOutcome();
+            outcome.setId(new org.hl7.fhir.r4.model.IdType("Consent", "patient-ref-001"));
+            when(createTyped.execute()).thenReturn(outcome);
+
+            realMapperService.syncToFhir(1L);
+
+            org.mockito.ArgumentCaptor<org.hl7.fhir.r4.model.Consent> captor =
+                org.mockito.ArgumentCaptor.forClass(org.hl7.fhir.r4.model.Consent.class);
+            verify(createTyped).resource(captor.capture());
+
+            assertThat(captor.getValue().getPatient().getReference())
+                .isEqualTo("Patient/test-p1");
+        }
+
+        @Test @DisplayName("FHIR Consent.patient is NOT set when patientId is null (BUG-B fix)")
+        void fhirConsent_nullPatientId_noPatientReference() {
+            com.ajfhir.consent.model.ConsentRecord record = buildRecord(null, null);
+            record.setScopeContext("system");
+            when(repo.findById(1L)).thenReturn(java.util.Optional.of(record));
+
+            var createTyped = mock(ca.uhn.fhir.rest.gclient.ICreateTyped.class);
+            when(client.create()).thenReturn(createTyped);
+            when(createTyped.resource(any())).thenReturn(createTyped);
+            var outcome = new ca.uhn.fhir.rest.api.MethodOutcome();
+            outcome.setId(new org.hl7.fhir.r4.model.IdType("Consent", "null-patient-001"));
+            when(createTyped.execute()).thenReturn(outcome);
+
+            realMapperService.syncToFhir(1L);
+
+            org.mockito.ArgumentCaptor<org.hl7.fhir.r4.model.Consent> captor =
+                org.mockito.ArgumentCaptor.forClass(org.hl7.fhir.r4.model.Consent.class);
+            verify(createTyped).resource(captor.capture());
+
+            // BUG-B fix: hasPatient() must be false — not new Reference(null)
+            assertThat(captor.getValue().hasPatient())
+                .as("BUG-B regression: null patientId must not set patient reference on FHIR resource")
+                .isFalse();
+        }
+
+        @Test @DisplayName("FHIR Consent.scope is 'treatment' for system/ context (OBS-A fix)")
+        void fhirConsent_systemContext_scopeIsTreatment() {
+            com.ajfhir.consent.model.ConsentRecord record = buildRecord(null, null);
+            record.setScopeContext("system");
+            when(repo.findById(1L)).thenReturn(java.util.Optional.of(record));
+
+            var createTyped = mock(ca.uhn.fhir.rest.gclient.ICreateTyped.class);
+            when(client.create()).thenReturn(createTyped);
+            when(createTyped.resource(any())).thenReturn(createTyped);
+            var outcome = new ca.uhn.fhir.rest.api.MethodOutcome();
+            outcome.setId(new org.hl7.fhir.r4.model.IdType("Consent", "scope-test-001"));
+            when(createTyped.execute()).thenReturn(outcome);
+
+            realMapperService.syncToFhir(1L);
+
+            org.mockito.ArgumentCaptor<org.hl7.fhir.r4.model.Consent> captor =
+                org.mockito.ArgumentCaptor.forClass(org.hl7.fhir.r4.model.Consent.class);
+            verify(createTyped).resource(captor.capture());
+
+            assertThat(captor.getValue().getScope().getCodingFirstRep().getCode())
+                .as("OBS-A regression: system/ context must produce scope=treatment")
+                .isEqualTo("treatment");
+        }
+
+        @Test @DisplayName("FHIR Consent provision has actorReference when non-null")
+        void fhirConsent_provisionHasActorReference() {
+            com.ajfhir.consent.model.ConsentRecord record = buildRecord("Patient/p1", "Device/app-x");
+            when(repo.findById(1L)).thenReturn(java.util.Optional.of(record));
+
+            var createTyped = mock(ca.uhn.fhir.rest.gclient.ICreateTyped.class);
+            when(client.create()).thenReturn(createTyped);
+            when(createTyped.resource(any())).thenReturn(createTyped);
+            var outcome = new ca.uhn.fhir.rest.api.MethodOutcome();
+            outcome.setId(new org.hl7.fhir.r4.model.IdType("Consent", "actor-ref-001"));
+            when(createTyped.execute()).thenReturn(outcome);
+
+            realMapperService.syncToFhir(1L);
+
+            org.mockito.ArgumentCaptor<org.hl7.fhir.r4.model.Consent> captor =
+                org.mockito.ArgumentCaptor.forClass(org.hl7.fhir.r4.model.Consent.class);
+            verify(createTyped).resource(captor.capture());
+
+            org.hl7.fhir.r4.model.Consent fhirConsent = captor.getValue();
+            boolean hasActor = fhirConsent.hasProvision() &&
+                fhirConsent.getProvision().hasActor() &&
+                fhirConsent.getProvision().getActorFirstRep().getReference()
+                    .getReference().equals("Device/app-x");
+            assertThat(hasActor)
+                .as("FHIR Consent.provision.actor must reference Device/app-x")
+                .isTrue();
+        }
+
+        private com.ajfhir.consent.model.ConsentRecord buildRecord(String patientId, String actorRef) {
+            com.ajfhir.consent.model.ConsentRecord r = new com.ajfhir.consent.model.ConsentRecord();
+            r.setPatientId(patientId);
+            r.setActorReference(actorRef);
+            r.setStatus(com.ajfhir.consent.model.ConsentRecord.ConsentStatus.active);
+            r.setProvisionType(com.ajfhir.consent.model.ConsentRecord.ProvisionType.permit);
+            r.setScopeContext("patient");
+            r.setResourceClasses(java.util.List.of());
+            r.setScopeValues(java.util.List.of());
+            return r;
+        }
+    }
+
 }

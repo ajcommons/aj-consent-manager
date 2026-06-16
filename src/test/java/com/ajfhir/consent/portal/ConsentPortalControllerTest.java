@@ -71,32 +71,6 @@ class ConsentPortalControllerTest {
     }
 
 
-
-
-        @BeforeEach
-        void setUp() {
-                consentService, auditRepo);
-            when(consentService.getActiveConsents(PATIENT_ID)).thenReturn(List.of());
-            when(auditRepo.findByPatientIdOrderByRecordedAtDesc(eq(PATIENT_ID), any()))
-                .thenReturn(new PageImpl<>(List.of()));
-        }
-
-            Model model = new ExtendedModelMap();
-            assertThatNoException()
-        }
-
-            ConsentRecord record = consentRecord(PATIENT_ID);
-            when(consentService.findById(1L)).thenReturn(Optional.of(record));
-            when(consentService.revoke(eq(1L), any())).thenReturn(record);
-
-            var redirectAttrs = new RedirectAttributesModelMap();
-                1L, "reason", user, redirectAttrs);
-
-            assertThat(result).isEqualTo("redirect:/consent/portal");
-            // — no NullPointerException
-        }
-    }
-
     // ── Dashboard ─────────────────────────────────────────────────────────
 
     @Nested @DisplayName("dashboard")

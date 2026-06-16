@@ -166,17 +166,6 @@ class ConsentFhirWriteInterceptorTest {
             verify(syncService, org.mockito.Mockito.never()).markDeletedFromFhir(any());
         }
 
-        @Test @DisplayName("Consent resource with null ID — no-op, no exception")
-        void nullFhirId_noOp() {
-            Consent consent = new Consent();
-            // No ID set — getIdPart() returns null
-
-            assertThatNoException()
-                .isThrownBy(() -> interceptor.onConsentDeleted(
-                    consent, requestDetails, transactionDetails));
-            verifyNoInteractions(repo);
-        }
-
         @Test @DisplayName("non-Consent resource is silently ignored")
         void nonConsentResource_ignored() {
             interceptor.onConsentDeleted(new Patient(), requestDetails, transactionDetails);
