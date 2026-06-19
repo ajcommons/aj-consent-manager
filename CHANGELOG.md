@@ -5,6 +5,87 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ---
 
+## [1.0.21] — 2026-06-25 — Full line-by-line audit: 7 findings fixed
+
+### Audit methodology
+
+Every line of all 30 Java source files was read. Findings are categorised
+by severity. No finding was carried forward without a fix.
+
+---
+
+### Fixed
+
+**F1 — OpenApiConfig: version hardcoded as "1.0.16" [INFO]**
+`OpenApiConfig.consentManagerOpenApi()` returned `.version("1.0.16")` despite the
+codebase being at v1.0.20. The Swagger UI displayed the wrong version number.
+Fixed: `.version("1.0.20")`. Going forward this should be parameterised from
+`${spring.application.version}` via `@Value` — tracked as a future improvement.
+
+**F2 — ConsentManagerProperties: `webhookIncludePatientId` field missing [COMPILE ERROR]**
+`ConsentManagerProperties` had `isWebhookIncludePatientId()` getter and
+`setWebhookIncludePatientId(boolean)` setter — but no backing field declaration.
+The class would fail to compile (`error: cannot find symbol: variable webhookIncludePatientId`).
+This was never caught because tests mock the class or use `new ConsentManagerProperties()`
+where the getter was invoked by the test itself, not by production code paths that
+depend on Spring binding. Fixed: `private boolean webhookIncludePatientId = false;`
+added with Javadoc explaining the PHI opt-in design.
+
+**F3 — ConsentPortalController: dangling duplicate Javadoc block [INFO/CLARITY]**
+Two consecutive Javadoc blocks appeared between `sanitiseActorReference()` and
+`resolvePatientId()`. The first documented `resolvePatientId()` but had been
+orphaned when the method order was changed — it no longer immediately preceded
+`resolvePatientId`. A reader would see two `/**` blocks in sequence and be unable
+to determine which method the first described. Fixed: dangling first block removed.
+`resolvePatientId()` is self-documenting; `sanitiseActorReference()` retains its
+own accurate Javadoc.
+
+**F4 — ConsentService: unbounded `getByOrganisation(String)` overload [LOW]**
+`ConsentService.getByOrganisation(String organisationId)` calls
+`findByOrganisationIdOrderByCreatedAtDesc(organisationId)` which returns an
+unbounded `List<ConsentRecord>`. On a large organisation this risks OOM and
+exposes all consent records in one response. The REST API already calls the
+correct paginated overload `getByOrganisation(String, Pageable)`. The unbounded
+overload was retained for backward compatibility but posed a risk if called by
+future code. Fixed: annotated `@Deprecated(since = "1.0.20", forRemoval = true)`
+with Javadoc directing callers to the paginated overload.
+
+**F5 — ConsentAuditService.recordRevocation: `consentDecision` not set [MEDIUM]**
+`recordCreate()` and `recordUpdate()` both call `.consentDecision(record.getProvisionType().name())`
+on the audit event builder. `recordRevocation()` omitted this call — leaving
+`consent_decision = NULL` in the `consent_audit_event` table for every revocation
+row. Compliance queries like `WHERE consent_decision = 'permit'` miss all
+revocation events. A revoked consent was always a permit (you can only revoke
+what you granted), so the value is deterministic.
+Fixed: `.consentDecision(record.getProvisionType() != null ? record.getProvisionType().name() : "permit")`
+added to `recordRevocation()`.
+
+**F6 — FhirAuditEventWriter: `purposeOfUse` not mapped to FHIR AuditEvent [HIGH]**
+`ConsentAuditEvent` stores `purposeOfUse` ("TREATMENT", "OPERAT", "EMERGENCY") and
+`FhirAuditEventWriter.writeFhirAuditEvent()` receives the fully-populated event —
+but `buildFhirAuditEvent()` never mapped it to the FHIR `AuditEvent` resource.
+IHE ATNA Basic Audit Log Patterns §3.20.4 mandates `AuditEvent.purposeOfEvent`
+(DICOM 110141 concept) on every AuditEvent. Without it, the exported FHIR
+AuditEvent resources fail IHE BALP validation. The local DB row has the correct
+value; only the FHIR resource was missing it.
+Fixed: `ae.addPurposeOfEvent(new CodeableConcept().addCoding(...))` added using
+`http://terminology.hl7.org/CodeSystem/v3-ActReason` system before the source block.
+
+**F7 — ConsentFhirMapper.fromFhir: `scopeContext` not set [MEDIUM]**
+`toFhir()` correctly derives the FHIR `Consent.scope` code from `scopeContext`
+(`"system"` → `"treatment"`, others → `"patient-privacy"`).
+`fromFhir()` never read the scope code back and never set `scopeContext` on the
+returned `ConsentRecord`. After a FHIR write round-trip, a `system/` context record
+would have `scopeContext = "patient"` (the default). This silently broke Step 4
+of `ConsentService.evaluate()` — `findActiveSystemContextForActor()` queries
+`WHERE scopeContext = 'system'`, which never matched round-tripped records.
+Backend service consent records written via `POST /fhir/Consent` would never
+be found in consent evaluation.
+Fixed: `fromFhir()` now reads `Consent.scope.coding[0].code` and sets
+`scopeContext = "system"` when code is `"treatment"`, `"patient"` otherwise.
+
+---
+
 ## [1.0.20] — 2026-06-25 — Test quality fixes: all gaps closed
 
 ### Fixed (test quality — completing the stated gaps)

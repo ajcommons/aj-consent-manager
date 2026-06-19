@@ -49,7 +49,7 @@ public class OpenApiConfig {
         return new OpenAPI()
             .info(new Info()
                 .title("AJ FHIR Consent Manager — REST API")
-                .version("1.0.16")
+                .version("1.0.20")
                 .description(
                     "SMART on FHIR v2.2 consent enforcement engine for HAPI FHIR.\n\n"
                     + "**Authentication:** All `/api/consent/**` endpoints require a "

@@ -248,6 +248,22 @@ public class ConsentFhirMapper {
             record.setResourceClasses(classes);
         }
 
+        // scopeContext — inferred from FHIR Consent.scope code (reverse of deriveScopeCode)
+        // AUDIT-3 FIX: fromFhir() never set scopeContext — after a FHIR round-trip,
+        // a system/ context record would have scopeContext='patient' (the default),
+        // breaking Step 4 in the evaluate() cascade (findActiveSystemContextForActor).
+        if (consent.hasScope() && consent.getScope().hasCoding()) {
+            String scopeCode = consent.getScope().getCodingFirstRep().getCode();
+            // Reverse of deriveScopeCode(): treatment→system, others→patient
+            // (research and patient-privacy both map to patient — no clinician user/ concept
+            // is available from the FHIR scope alone; user/ records must use /api/consent)
+            if ("treatment".equals(scopeCode)) {
+                record.setScopeContext("system");
+            } else {
+                record.setScopeContext("patient");
+            }
+        }
+
         // note — Consent.note[]
         if (consent.hasNote() && !consent.getNote().isEmpty()) {
             record.setNote(consent.getNoteFirstRep().getText());

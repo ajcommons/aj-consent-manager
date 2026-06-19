@@ -224,6 +224,12 @@ public class ConsentAuditService {
             .agentId(actorReference != null ? actorReference : record.getOrganisationId())
             .clientId(record.getOrganisationId())
             .consentRecordId(record.getId())
+            // AUDIT-1 FIX: set consentDecision on revocation rows.
+            // recordCreate and recordUpdate both set this; recordRevocation omitted it,
+            // leaving consent_decision=null on all revocation audit rows.
+            // A revoked consent was always a permit (you can only revoke what you granted).
+            .consentDecision(record.getProvisionType() != null
+                ? record.getProvisionType().name() : "permit")
             .purposeOfUse("OPERAT")  // Finding 2 FIX: consent revocation is administrative
             .build());
     }

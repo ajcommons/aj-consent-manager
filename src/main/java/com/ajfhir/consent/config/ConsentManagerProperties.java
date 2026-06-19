@@ -243,6 +243,14 @@ public class ConsentManagerProperties {
      */
     private int webhookTimeoutSeconds = 5;
 
+    /**
+     * OBS-B FIX: Whether to include patientId in webhook payloads.
+     * Defaults to {@code false} — patientId is PHI; sending to third-party
+     * endpoints requires a BAA. Opt in explicitly with
+     * {@code consent-manager.webhook-include-patient-id=true}.
+     */
+    private boolean webhookIncludePatientId = false;
+
     // ── Policy defaults ────────────────────────────────────────────────────────
 
     private String  defaultPolicy            = "deny";

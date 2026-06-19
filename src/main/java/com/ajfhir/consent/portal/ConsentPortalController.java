@@ -410,19 +410,6 @@ public class ConsentPortalController {
     }
 
     /**
-     * Resolves the authenticated patient's FHIR ID from the OAuth2 user principal.
-     *
-     * <p>Resolution order:
-     * <ol>
-     *   <li>{@code user.getName()} — Spring's default principal name (usually {@code sub})
-     *   <li>{@code sub} attribute — explicit fallback
-     * </ol>
-     *
-     * <p>Throws {@link ConsentPortalException} if neither source yields a non-blank value.
-     * This prevents the sentinel {@code "Patient/unknown"} from being stored as a real
-     * patientId or accidentally matching real consent records.
-     */
-    /**
      * Finding 3 FIX: Sanitises an actor reference from portal free-text input.
      *
      * <p>Strips HTML tags and control characters — the same transforms applied
