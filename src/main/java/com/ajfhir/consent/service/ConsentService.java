@@ -354,6 +354,14 @@ public class ConsentService {
 
     // ── Admin ─────────────────────────────────────────────────────────────
 
+    /**
+     * @deprecated Use {@link #getByOrganisation(String, Pageable)} instead.
+     *             This overload returns an unbounded list — on large organisations
+     *             it risks OOM and exposes all consent records in one response.
+     *             The REST API already uses the paginated overload. This overload
+     *             is retained for backward compatibility only.
+     */
+    @Deprecated(since = "1.0.20", forRemoval = true)
     public List<ConsentRecord> getByOrganisation(String organisationId) {
         return consentRepo.findByOrganisationIdOrderByCreatedAtDesc(organisationId);
     }

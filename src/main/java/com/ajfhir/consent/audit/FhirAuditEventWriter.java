@@ -176,6 +176,18 @@ public class FhirAuditEventWriter {
 
         ae.addAgent(agent);
 
+        // purposeOfUse — IHE ATNA BALP requires purpose on every AuditEvent
+        // AUDIT-2 FIX: previously purposeOfUse was stored in the local ConsentAuditEvent
+        // table but never mapped to the outbound FHIR AuditEvent resource.
+        // IHE BALP §3.20.4 mandates AuditEvent.purposeOfEvent (DICOM 110141).
+        if (event.getPurposeOfUse() != null && !event.getPurposeOfUse().isBlank()) {
+            ae.addPurposeOfEvent(new CodeableConcept()
+                .addCoding(new Coding()
+                    .setSystem("http://terminology.hl7.org/CodeSystem/v3-ActReason")
+                    .setCode(event.getPurposeOfUse())
+                    .setDisplay(event.getPurposeOfUse())));
+        }
+
         // source — this service
         AuditEvent.AuditEventSourceComponent source =
             new AuditEvent.AuditEventSourceComponent();
