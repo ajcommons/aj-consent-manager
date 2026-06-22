@@ -286,6 +286,71 @@ class ConsentFhirMapperTest {
 
     // ── Full round-trip ───────────────────────────────────────────────────
 
+
+    // ── scopeContext round-trip (AUDIT-3 fix) ─────────────────────────────
+
+    @Nested @DisplayName("scopeContext round-trip through FHIR Consent.scope (AUDIT-3 fix)")
+    class ScopeContextRoundTrip {
+
+        @Test @DisplayName("system/ context: toFhir produces scope=treatment, fromFhir restores scopeContext=system")
+        void systemContext_roundTrip() {
+            ConsentRecord r = new ConsentRecord();
+            r.setStatus(ConsentRecord.ConsentStatus.active);
+            r.setProvisionType(ConsentRecord.ProvisionType.permit);
+            r.setScopeContext("system");
+
+            Consent fhir = mapper.toFhir(r);
+
+            // Verify toFhir sets scope=treatment for system/ context
+            assertThat(fhir.getScope().getCodingFirstRep().getCode())
+                .as("system/ context must produce FHIR scope=treatment")
+                .isEqualTo("treatment");
+
+            // Verify fromFhir restores scopeContext=system from scope=treatment
+            ConsentRecord restored = mapper.fromFhir(fhir);
+            assertThat(restored.getScopeContext())
+                .as("AUDIT-3 regression: fromFhir must restore scopeContext=system from scope=treatment")
+                .isEqualTo("system");
+        }
+
+        @Test @DisplayName("patient/ context: toFhir produces scope=patient-privacy, fromFhir restores scopeContext=patient")
+        void patientContext_roundTrip() {
+            ConsentRecord r = record();
+            r.setScopeContext("patient");
+
+            Consent fhir = mapper.toFhir(r);
+            assertThat(fhir.getScope().getCodingFirstRep().getCode()).isEqualTo("patient-privacy");
+
+            ConsentRecord restored = mapper.fromFhir(fhir);
+            assertThat(restored.getScopeContext()).isEqualTo("patient");
+        }
+
+        @Test @DisplayName("research scope code: fromFhir sets scopeContext=patient (no clinician/user/ concept in FHIR)")
+        void researchScope_mapsToPatient() {
+            // research is a valid FHIR scope but has no direct mapping to a scopeContext value.
+            // fromFhir maps anything except 'treatment' to 'patient' — this is documented.
+            Consent fhir = new Consent();
+            fhir.setStatus(org.hl7.fhir.r4.model.Consent.ConsentState.ACTIVE);
+            fhir.setScope(new org.hl7.fhir.r4.model.CodeableConcept().addCoding(
+                new org.hl7.fhir.r4.model.Coding(
+                    "http://terminology.hl7.org/CodeSystem/consentscope",
+                    "research", "Research")));
+
+            ConsentRecord r = mapper.fromFhir(fhir);
+            assertThat(r.getScopeContext()).isEqualTo("patient");
+        }
+
+        @Test @DisplayName("no scope element: fromFhir defaults scopeContext to patient")
+        void noScope_defaultsToPatient() {
+            Consent fhir = new Consent();
+            fhir.setStatus(org.hl7.fhir.r4.model.Consent.ConsentState.ACTIVE);
+            // No scope set
+            ConsentRecord r = mapper.fromFhir(fhir);
+            // Default scopeContext from ConsentRecord constructor is "patient"
+            assertThat(r.getScopeContext()).isEqualTo("patient");
+        }
+    }
+
     @Nested @DisplayName("Full round-trip toFhir → fromFhir")
     class RoundTrip {
 

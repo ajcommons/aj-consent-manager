@@ -187,6 +187,78 @@ class FhirAuditEventWriterTest {
                 .isTrue();
         }
 
+
+        @Test @DisplayName("AUDIT-2: AuditEvent.purposeOfEvent set from event.purposeOfUse (IHE BALP)")
+        void auditEvent_hasPurposeOfEvent() {
+            // The local audit row has purposeOfUse="TREATMENT" (set by recordDecision).
+            // Previously buildFhirAuditEvent() never mapped this to the FHIR AuditEvent,
+            // causing IHE BALP validation failures.
+            ConsentAuditEvent eventWithPurpose = ConsentAuditEvent.builder()
+                .eventType("consent-decision")
+                .action("E").outcome("0")
+                .patientId("Patient/p1")
+                .agentId("Device/app")
+                .purposeOfUse("TREATMENT")
+                .build();
+
+            writer.writeFhirAuditEvent(eventWithPurpose, "Patient/p1", "Device/app");
+
+            org.mockito.ArgumentCaptor<org.hl7.fhir.r4.model.AuditEvent> captor =
+                org.mockito.ArgumentCaptor.forClass(org.hl7.fhir.r4.model.AuditEvent.class);
+            verify(createTyped).resource(captor.capture());
+
+            org.hl7.fhir.r4.model.AuditEvent ae = captor.getValue();
+            assertThat(ae.getPurposeOfEvent())
+                .as("AUDIT-2: AuditEvent.purposeOfEvent must be set for IHE BALP compliance")
+                .isNotEmpty();
+            assertThat(ae.getPurposeOfEvent().get(0).getCodingFirstRep().getCode())
+                .isEqualTo("TREATMENT");
+            assertThat(ae.getPurposeOfEvent().get(0).getCodingFirstRep().getSystem())
+                .isEqualTo("http://terminology.hl7.org/CodeSystem/v3-ActReason");
+        }
+
+        @Test @DisplayName("AUDIT-2: null purposeOfUse — purposeOfEvent not added to AuditEvent")
+        void auditEvent_nullPurpose_noPurposeOfEvent() {
+            // Some event types (e.g. write sync) may not have purposeOfUse set.
+            // The AuditEvent should not have an empty purposeOfEvent element.
+            ConsentAuditEvent eventNoPurpose = ConsentAuditEvent.builder()
+                .eventType("consent-decision")
+                .action("E").outcome("0")
+                .patientId("Patient/p1")
+                .agentId("Device/app")
+                // purposeOfUse deliberately null
+                .build();
+
+            writer.writeFhirAuditEvent(eventNoPurpose, "Patient/p1", "Device/app");
+
+            org.mockito.ArgumentCaptor<org.hl7.fhir.r4.model.AuditEvent> captor =
+                org.mockito.ArgumentCaptor.forClass(org.hl7.fhir.r4.model.AuditEvent.class);
+            verify(createTyped).resource(captor.capture());
+
+            // With null purposeOfUse, purposeOfEvent should be empty (not added)
+            assertThat(captor.getValue().getPurposeOfEvent()).isEmpty();
+        }
+
+        @Test @DisplayName("AUDIT-2: OPERAT purpose on revocation event (CRUD audit)")
+        void auditEvent_operatPurpose_revocationEvent() {
+            ConsentAuditEvent revocationEvent = ConsentAuditEvent.builder()
+                .eventType("consent-revocation")
+                .action("U").outcome("0")
+                .patientId("Patient/p1")
+                .agentId("Device/app")
+                .purposeOfUse("OPERAT")
+                .build();
+
+            writer.writeFhirAuditEvent(revocationEvent, "Patient/p1", "Device/app");
+
+            org.mockito.ArgumentCaptor<org.hl7.fhir.r4.model.AuditEvent> captor =
+                org.mockito.ArgumentCaptor.forClass(org.hl7.fhir.r4.model.AuditEvent.class);
+            verify(createTyped).resource(captor.capture());
+
+            assertThat(captor.getValue().getPurposeOfEvent().get(0)
+                .getCodingFirstRep().getCode()).isEqualTo("OPERAT");
+        }
+
         @Test @DisplayName("HAPI error is caught and does not propagate — local row preserved")
         void hapiError_caughtGracefully_localRowPreserved() {
             when(hapiClient.create()).thenThrow(new RuntimeException("HAPI unavailable"));

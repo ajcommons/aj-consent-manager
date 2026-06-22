@@ -5,6 +5,44 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ---
 
+## [1.0.22] — 2026-06-25 — Test coverage for all 7 audit findings
+
+### Tests added (closing coverage gaps for v1.0.21 fixes)
+
+**F5 — `ConsentAuditServiceTest`: two new assertions + one new test**
+- `recordRevocation_savesPurposeOfUseOperat()` extended: added
+  `assertThat(captor.getValue().getConsentDecision()).isEqualTo("permit")` to
+  verify the AUDIT-1 fix. Previously the test only checked `purposeOfUse` and
+  `eventType` — it would have passed even before the fix because neither
+  assertion touched `consentDecision`.
+- New test `recordRevocation_consentDecisionMatchesProvisionType()`: uses a
+  `deny`-type record to verify `consentDecision="deny"`, confirming the fix
+  uses `record.getProvisionType().name()` not a hardcoded `"permit"`.
+
+**F6 — `FhirAuditEventWriterTest`: 3 new `purposeOfEvent` tests (IHE BALP)**
+- `auditEvent_hasPurposeOfEvent()`: verifies `AuditEvent.purposeOfEvent` is
+  populated with code `"TREATMENT"` and system
+  `"http://terminology.hl7.org/CodeSystem/v3-ActReason"` when the local event
+  has `purposeOfUse="TREATMENT"`. Uses `ArgumentCaptor` on the HAPI write call.
+- `auditEvent_nullPurpose_noPurposeOfEvent()`: verifies null `purposeOfUse` does
+  not add an empty `purposeOfEvent` element to the AuditEvent.
+- `auditEvent_operatPurpose_revocationEvent()`: verifies `purposeOfUse="OPERAT"`
+  is correctly mapped for revocation events.
+
+**F7 — `ConsentFhirMapperTest`: 4 `scopeContext` round-trip tests (AUDIT-3)**
+- `systemContext_roundTrip()`: `system/` context → `toFhir()` produces
+  `scope=treatment` → `fromFhir()` restores `scopeContext="system"`.
+  This is the direct regression test for AUDIT-3: before the fix,
+  `fromFhir()` would return `scopeContext="patient"` instead of `"system"`.
+- `patientContext_roundTrip()`: `patient/` context round-trip to/from FHIR.
+- `researchScope_mapsToPatient()`: `research` FHIR scope → `scopeContext="patient"`
+  (documented behaviour — no FHIR scope maps to `user/`).
+- `noScope_defaultsToPatient()`: missing FHIR scope → default `"patient"`.
+
+### Test count: 377 → 385 (+8)
+
+---
+
 ## [1.0.21] — 2026-06-25 — Full line-by-line audit: 7 findings fixed
 
 ### Audit methodology
