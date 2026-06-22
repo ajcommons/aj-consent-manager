@@ -228,8 +228,31 @@ class ConsentAuditServiceTest {
             assertThat(captor.getValue().getPurposeOfUse()).isEqualTo("OPERAT");
             assertThat(captor.getValue().getEventType()).isEqualTo("consent-revocation");
             assertThat(captor.getValue().getOutcomeDesc()).contains("Patient request");
+            // AUDIT-1 regression: consentDecision must not be null on revocation rows
+            assertThat(captor.getValue().getConsentDecision())
+                .as("AUDIT-1: consentDecision must be set on revocation rows — was null")
+                .isNotNull()
+                .isEqualTo("permit");
         }
 
+
+        @Test
+        @DisplayName("recordRevocation: consentDecision matches provision type (AUDIT-1 fix)")
+        void recordRevocation_consentDecisionMatchesProvisionType() {
+            // A deny-type consent can also be revoked (though rare)
+            com.ajfhir.consent.model.ConsentRecord denyRecord =
+                new com.ajfhir.consent.model.ConsentRecord();
+            denyRecord.setProvisionType(com.ajfhir.consent.model.ConsentRecord.ProvisionType.deny);
+            when(auditRepo.save(any())).thenAnswer(i -> i.getArgument(0));
+
+            auditService.recordRevocation(denyRecord, "Device/app", "Reason");
+
+            ArgumentCaptor<ConsentAuditEvent> captor =
+                ArgumentCaptor.forClass(ConsentAuditEvent.class);
+            verify(auditRepo).save(captor.capture());
+
+            assertThat(captor.getValue().getConsentDecision()).isEqualTo("deny");
+        }
         @Test
         void recordCreate_agentIdIsActorReference_notOrganisationId() {
             // ISSUE-2 regression: agentId must be the actor, not the managing org
