@@ -10,9 +10,10 @@
 
 | Contributor | Role | Since |
 |---|---|---|
-| Priya Nair (p.nair@ajcommons.org) | Lead developer — enforcement engine, FHIR mapper, portal | Sep 2025 |
-| Samuel Osei (s.osei@ajcommons.org) | Security and audit specialist — SEC series, ATNA, IHE BALP | Jan 2026 |
-| Mei-Lin Tan (m.tan@ajcommons.org) | Test engineer and DPG compliance — E2E suite, test quality | Feb 2026 |
+| [@khrani007](https://github.com/khrani007) | Lead developer — enforcement engine, FHIR mapper, portal | Sep 2025 |
+| [@vedpr625](https://github.com/vedpr625) | Security engineer — SEC series, ATNA, IHE BALP | Jan 2026 |
+| [@sapnat1510](https://github.com/sapnat1510) | Test engineer — E2E suite, test quality, DPG compliance | Feb 2026 |
+| [@jamwalakriti5](https://github.com/jamwalakriti5) | DevOps — CI/CD, OpenAPI, licence, DPG submission | May 2026 |
 
 We welcome contributions from the community. See below for how to get started.
 

@@ -5,11 +5,12 @@ The AJ FHIR Consent Manager is developed and maintained by the team at
 
 ## Core Team
 
-| Name | Role | Contributions |
+| GitHub | Role | Contributions |
 |---|---|---|
-| **Priya Nair** | Lead Developer | Core enforcement engine, 4-stage consent cascade, FHIR mapper, patient portal, release management |
-| **Samuel Osei** | Security Engineer | Security audit series (SEC-A through SEC-XFF), IHE ATNA BALP compliance, introspection hardening |
-| **Mei-Lin Tan** | Test Engineer & DPG Compliance | Test quality, E2E test suite (35 Playwright scenarios), DPG submission preparation |
+| [@khrani007](https://github.com/khrani007) | Lead Developer | Core enforcement engine, 4-stage consent cascade, FHIR mapper, patient portal, release management |
+| [@vedpr625](https://github.com/vedpr625) | Security Engineer | Security audit series (SEC-A through SEC-XFF), IHE ATNA BALP compliance, RFC 7662 introspection hardening |
+| [@sapnat1510](https://github.com/sapnat1510) | Test Engineer | Test quality, E2E test suite (35 Playwright scenarios), integration test coverage, DPG compliance |
+| [@jamwalakriti5](https://github.com/jamwalakriti5) | DevOps & DPG | CI/CD pipeline, OpenAPI spec, licence management, DPG submission preparation |
 
 ## How to Contribute
 

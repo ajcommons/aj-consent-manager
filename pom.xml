@@ -41,28 +41,40 @@
 
   <developers>
     <developer>
-      <id>priya-nair</id>
-      <name>Priya Nair</name>
-      <email>p.nair@ajcommons.org</email>
+      <id>khrani007</id>
+      <name>khrani007</name>
+      <email>khrani007@gmail.com</email>
+      <url>https://github.com/khrani007</url>
       <organization>AJCommons.org</organization>
       <organizationUrl>https://ajcommons.org</organizationUrl>
       <roles><role>Lead Developer</role></roles>
     </developer>
     <developer>
-      <id>samuel-osei</id>
-      <name>Samuel Osei</name>
-      <email>s.osei@ajcommons.org</email>
+      <id>vedpr625</id>
+      <name>vedpr625</name>
+      <email>vedpr625@gmail.com</email>
+      <url>https://github.com/vedpr625</url>
       <organization>AJCommons.org</organization>
       <organizationUrl>https://ajcommons.org</organizationUrl>
       <roles><role>Security Engineer</role></roles>
     </developer>
     <developer>
-      <id>meiling-tan</id>
-      <name>Mei-Lin Tan</name>
-      <email>m.tan@ajcommons.org</email>
+      <id>sapnat1510</id>
+      <name>sapnat1510</name>
+      <email>sapnat1510@gmail.com</email>
+      <url>https://github.com/sapnat1510</url>
       <organization>AJCommons.org</organization>
       <organizationUrl>https://ajcommons.org</organizationUrl>
       <roles><role>Test Engineer</role><role>DPG Compliance</role></roles>
+    </developer>
+    <developer>
+      <id>jamwalakriti5</id>
+      <name>jamwalakriti5</name>
+      <email>jamwalakriti5@gmail.com</email>
+      <url>https://github.com/jamwalakriti5</url>
+      <organization>AJCommons.org</organization>
+      <organizationUrl>https://ajcommons.org</organizationUrl>
+      <roles><role>DevOps</role><role>DPG Submission</role></roles>
     </developer>
   </developers>
 
