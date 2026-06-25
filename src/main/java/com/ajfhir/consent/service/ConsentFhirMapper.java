@@ -73,6 +73,12 @@ public class ConsentFhirMapper {
     private static final String EXT_SCOPE_VALUES =
         "http://ajfhir.org/fhir/StructureDefinition/consent-scope-values";
 
+    // OBS-4 FIX: carry organisationId through FHIR round-trips via extension.
+    // There is no standard FHIR Consent element for organisationId — we use a
+    // custom extension in the ajfhir.org namespace (same pattern as regulatoryBasis).
+    private static final String EXT_ORGANISATION_ID =
+        "http://ajfhir.org/fhir/StructureDefinition/consent-organisation-id";
+
     /**
      * Converts a {@link ConsentRecord} to a FHIR R4 {@link Consent} resource.
      * If the record has a {@code fhirConsentId}, it is set as the FHIR logical ID
@@ -183,6 +189,13 @@ public class ConsentFhirMapper {
                 .setValue(new StringType(String.join(" ", record.getScopeValues())));
         }
 
+        // OBS-4 FIX: organisationId in extension — preserves through FHIR round-trips
+        if (record.getOrganisationId() != null && !record.getOrganisationId().isBlank()) {
+            consent.addExtension()
+                .setUrl(EXT_ORGANISATION_ID)
+                .setValue(new StringType(record.getOrganisationId()));
+        }
+
         return consent;
     }
 
@@ -271,6 +284,7 @@ public class ConsentFhirMapper {
 
         // Extensions — read back regulatory basis and scope values (BUG-3 fix)
         List<String> scopeValues = new java.util.ArrayList<>();
+        String organisationId = null;  // OBS-4 FIX: read back from extension
         for (org.hl7.fhir.r4.model.Extension ext : consent.getExtension()) {
             switch (ext.getUrl()) {
                 case EXT_REGULATORY_BASIS -> {
@@ -285,22 +299,18 @@ public class ConsentFhirMapper {
                             .forEach(scopeValues::add);
                     }
                 }
+                case EXT_ORGANISATION_ID -> {
+                    if (ext.getValue() instanceof StringType sv) {
+                        organisationId = sv.getValue();
+                    }
+                }
             }
         }
         // setScopeValues automatically calls derivePermittedOperationsFromScopes()
         record.setScopeValues(scopeValues);
 
-        // OBS-4 WARNING: organisationId is NOT preserved through the FHIR round-trip.
-        // There is no standard FHIR Consent element for organisationId — it is stored
-        // only in the JPA layer (consent_record.organisation_id).
-        //
-        // Consequence: any Consent resource written directly to /fhir/Consent (bypassing
-        // the /api/consent REST API) will have organisationId=null in the JPA record.
-        // The FHIR write interceptor (ConsentFhirWriteInterceptor) triggers this fromFhir()
-        // path — so all direct FHIR writes lose organisationId.
-        //
-        // Required for full organisationId fidelity: always use POST /api/consent.
-        // Audit queries by organisationId (getByOrganisation) will miss FHIR-direct records.
+        // OBS-4 FIX: organisationId now read back from extension (was silently lost)
+        if (organisationId != null) record.setOrganisationId(organisationId);
 
         return record;
     }

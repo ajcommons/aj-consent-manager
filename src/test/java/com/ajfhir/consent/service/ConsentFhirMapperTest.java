@@ -183,10 +183,20 @@ class ConsentFhirMapperTest {
             assertThat(mapper.toFhir(r).getIdPart()).isEqualTo("consent-abc-123");
         }
 
-        @Test @DisplayName("scope is always patient-privacy")
-        void scopeIsPatientPrivacy() {
+        @Test @DisplayName("scope is patient-privacy for patient/ context (OBS-A fix)")
+        void scopeIsPatientPrivacyForPatientContext() {
+            // OBS-A fix: scope is derived from scopeContext, not hardcoded.
+            // Default record() has scopeContext='patient' → scope='patient-privacy'
             Consent c = mapper.toFhir(record());
             assertThat(c.getScope().getCodingFirstRep().getCode()).isEqualTo("patient-privacy");
+        }
+
+        @Test @DisplayName("scope is treatment for system/ context (OBS-A fix)")
+        void scopeIsTreatmentForSystemContext() {
+            ConsentRecord r = record();
+            r.setScopeContext("system");
+            Consent c = mapper.toFhir(r);
+            assertThat(c.getScope().getCodingFirstRep().getCode()).isEqualTo("treatment");
         }
     }
 
@@ -286,6 +296,55 @@ class ConsentFhirMapperTest {
 
     // ── Full round-trip ───────────────────────────────────────────────────
 
+
+
+    // ── organisationId round-trip (OBS-4 fix) ────────────────────────────
+
+    @Nested @DisplayName("organisationId round-trip through FHIR extension (OBS-4 fix)")
+    class OrganisationIdRoundTrip {
+
+        @Test @DisplayName("organisationId survives toFhir → fromFhir")
+        void organisationId_roundTrip() {
+            ConsentRecord r = record();
+            r.setOrganisationId("Org/hospital-alpha");
+
+            ConsentRecord restored = mapper.fromFhir(mapper.toFhir(r));
+
+            assertThat(restored.getOrganisationId())
+                .as("OBS-4 regression: organisationId must survive FHIR round-trip via extension")
+                .isEqualTo("Org/hospital-alpha");
+        }
+
+        @Test @DisplayName("toFhir writes EXT_ORGANISATION_ID extension when organisationId set")
+        void toFhir_writesOrganisationIdExtension() {
+            ConsentRecord r = record();
+            r.setOrganisationId("Org/hospital-beta");
+
+            Consent fhir = mapper.toFhir(r);
+
+            boolean hasExtension = fhir.getExtension().stream()
+                .anyMatch(e -> "http://ajfhir.org/fhir/StructureDefinition/consent-organisation-id"
+                    .equals(e.getUrl())
+                    && "Org/hospital-beta".equals(
+                        ((org.hl7.fhir.r4.model.StringType) e.getValue()).getValue()));
+            assertThat(hasExtension)
+                .as("toFhir must write organisationId as custom FHIR extension")
+                .isTrue();
+        }
+
+        @Test @DisplayName("null organisationId — no extension written")
+        void nullOrganisationId_noExtension() {
+            ConsentRecord r = record();
+            r.setOrganisationId(null);
+
+            Consent fhir = mapper.toFhir(r);
+
+            boolean hasOrgExt = fhir.getExtension().stream()
+                .anyMatch(e -> "http://ajfhir.org/fhir/StructureDefinition/consent-organisation-id"
+                    .equals(e.getUrl()));
+            assertThat(hasOrgExt).isFalse();
+        }
+    }
 
     // ── scopeContext round-trip (AUDIT-3 fix) ─────────────────────────────
 

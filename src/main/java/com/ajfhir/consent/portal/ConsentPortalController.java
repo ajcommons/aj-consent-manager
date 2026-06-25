@@ -242,7 +242,7 @@ public class ConsentPortalController {
                 scopes,
                 java.time.LocalDate.now(),
                 endDate,
-                null,   // scopeContext — defaults to "patient" (patientId is non-null)
+                "patient", // scopeContext — portal grants are always patient/ context
                 null,   // regulatoryBasis — set by default in properties
                 null,   // organisationId — not applicable for patient-initiated
                 note

@@ -14,7 +14,7 @@
 
   <groupId>org.ajfhir</groupId>
   <artifactId>ajfhir-consent-manager</artifactId>
-  <version>1.0.22</version>
+  <version>1.0.23</version>
   <packaging>jar</packaging>
   <name>AJ FHIR Consent Manager — Community Edition</name>
   <description>
@@ -53,7 +53,7 @@
     <connection>scm:git:https://github.com/AKHester-Technologies/ajfhir-consent-manager.git</connection>
     <developerConnection>scm:git:git@github.com:AKHester-Technologies/ajfhir-consent-manager.git</developerConnection>
     <url>https://github.com/AKHester-Technologies/ajfhir-consent-manager</url>
-    <tag>v1.0.22</tag>
+    <tag>v1.0.23</tag>
   </scm>
 
   <issueManagement>
@@ -209,6 +209,13 @@
   </dependencies>
 
   <build>
+    <!-- Resource filtering enables @project.version@ placeholders in application.yml -->
+    <resources>
+      <resource>
+        <directory>src/main/resources</directory>
+        <filtering>true</filtering>
+      </resource>
+    </resources>
     <plugins>
       <plugin>
         <groupId>org.springframework.boot</groupId>

@@ -278,51 +278,38 @@ public class ConsentEnforcementInterceptor {
     }
 
     /**
-     * SEC-4: Extracts the real client IP for IHE ATNA audit.
+     * SEC-4 / SEC-XFF FIX: Extracts the validated client IP for IHE ATNA audit.
      *
-     * <p><b>DESIGN-B: X-Forwarded-For spoofing risk documented.</b>
-     * Any client can set {@code X-Forwarded-For} to any value. Without validating
-     * that the direct {@code remoteAddr} is a known proxy IP, this method can be
-     * fed a spoofed source IP by a direct client, resulting in incorrect ATNA audit
-     * records (e.g. a local attacker masquerading as {@code 8.8.8.8}).
+     * <p>With {@code server.forward-headers-strategy=NATIVE} in {@code application.yml},
+     * Tomcat's {@code RemoteIpValve} validates that {@code X-Forwarded-For} only applies
+     * when the direct {@code remoteAddr} matches a configured trusted proxy range
+     * ({@code server.tomcat.remoteip.internal-proxies}). A direct client outside the
+     * trusted proxy range cannot spoof XFF — Tomcat ignores the header and uses the
+     * raw {@code remoteAddr}.
      *
-     * <p><b>Mitigations applied:</b>
-     * <ol>
-     *   <li>The {@code X-Forwarded-For} header is used for AUDIT ONLY — it does not
-     *       affect the consent enforcement decision. A spoofed IP cannot bypass
-     *       consent enforcement, only corrupt the audit trail.
-     *   <li>The header value is sanitised via {@code sanitiseLog()} before storing
-     *       to prevent log injection and limit damage from malicious values.
-     *   <li>The {@code remoteAddr} (direct connection) is used as fallback when
-     *       XFF is absent.
-     * </ol>
-     *
-     * <p><b>Full fix for production:</b> deploy behind a reverse proxy (nginx/ALB)
-     * and configure Spring's {@code ForwardedHeaderFilter} with a trusted proxy IP
-     * list. Spring Security then validates that XFF came from a known proxy before
-     * using it. Add to {@code FhirServerConfig}:
-     * <pre>
-     *   &#64;Bean
-     *   &#64;Order(0)
-     *   public FilterRegistrationBean&lt;ForwardedHeaderFilter&gt; forwardedHeaderFilter() {
-     *       return new FilterRegistrationBean&lt;&gt;(new ForwardedHeaderFilter());
-     *   }
-     * </pre>
-     *
-     * Honours X-Forwarded-For when the server is behind a reverse proxy.
-     * Only the first (leftmost) value is used — it represents the originating client.
+     * <p>At the application level, {@code rd.getServletRequest().getRemoteAddr()}
+     * returns the already-resolved IP (i.e. Tomcat has already applied the
+     * XFF → remoteAddr rewrite when appropriate), so this method reads
+     * {@code remoteAddr} directly rather than re-reading the raw XFF header.
+     * The raw XFF header is kept as a fallback for environments where Tomcat's
+     * valve is not active (e.g. non-Tomcat containers, test contexts).
      */
     private String extractSourceIp(RequestDetails rd) {
-        String xff = rd.getHeader("X-Forwarded-For");
-        if (xff != null && !xff.isBlank()) {
-            // X-Forwarded-For may be comma-separated: "client, proxy1, proxy2"
-            String first = xff.split(",")[0].trim();
-            if (!first.isBlank()) return sanitiseLog(first);
-        }
-        // Fallback to direct remote address (available via servlet request)
+        // SEC-XFF FIX: With server.forward-headers-strategy=NATIVE, Tomcat's
+        // RemoteIpValve has already resolved and validated X-Forwarded-For against
+        // the trusted-proxies list. getRemoteAddr() returns the already-trusted
+        // originating IP — not the proxy IP. This is the correct, validated value.
         if (rd.getServletRequest() != null) {
             String remoteAddr = rd.getServletRequest().getRemoteAddr();
             if (remoteAddr != null && !remoteAddr.isBlank()) return remoteAddr;
+        }
+        // Fallback: read raw XFF for non-Tomcat containers and test contexts
+        // where RemoteIpValve is not active. In these environments XFF may
+        // be unvalidated — sanitiseLog() limits log injection damage.
+        String xff = rd.getHeader("X-Forwarded-For");
+        if (xff != null && !xff.isBlank()) {
+            String first = xff.split(",")[0].trim();
+            if (!first.isBlank()) return sanitiseLog(first);
         }
         return null;
     }

@@ -44,12 +44,20 @@ public class OpenApiConfig {
     @Value("${server.port:8080}")
     private int serverPort;
 
+    /**
+     * Read from pom.xml via Spring Boot resource filtering.
+     * Defined in application.yml as: spring.application.version=@project.version@
+     * This prevents the version from drifting out of sync with pom.xml on each release.
+     */
+    @Value("${spring.application.version:unknown}")
+    private String applicationVersion;
+
     @Bean
     public OpenAPI consentManagerOpenApi() {
         return new OpenAPI()
             .info(new Info()
                 .title("AJ FHIR Consent Manager — REST API")
-                .version("1.0.20")
+                .version(applicationVersion)
                 .description(
                     "SMART on FHIR v2.2 consent enforcement engine for HAPI FHIR.\n\n"
                     + "**Authentication:** All `/api/consent/**` endpoints require a "

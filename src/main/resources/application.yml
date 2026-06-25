@@ -1,6 +1,9 @@
 spring:
   application:
     name: ajfhir-consent-manager
+    # Version read from pom.xml at build time via Spring Boot resource filtering.
+    # OpenApiConfig reads this to keep Swagger UI version in sync automatically.
+    version: @project.version@
 
   datasource:
     url:      ${DB_URL:jdbc:postgresql://localhost:5432/ajfhir_consent}
@@ -208,6 +211,13 @@ consent-manager:
 # ── Server ───────────────────────────────────────────────────────────────────
 server:
   port: 8082
+  # SEC-XFF FIX: validate X-Forwarded-For via Tomcat RemoteIpValve.
+  # NATIVE delegates to the servlet container which only trusts XFF from known proxies.
+  # Set TRUSTED_PROXY_IPS to restrict which upstream addresses are trusted.
+  forward-headers-strategy: NATIVE
+  tomcat:
+    remoteip:
+      internal-proxies: ${TRUSTED_PROXY_IPS:10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|127\.0\.0\.1}
   servlet:
     context-path: /
 
