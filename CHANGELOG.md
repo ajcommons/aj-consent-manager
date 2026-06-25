@@ -295,7 +295,7 @@ identical. No breaking changes.
 
 ---
 
-## [1.0.18] — 2026-06-25 — Portal E2E tests executed: 35/35 passing
+## [1.0.18] — 2026-06-24 — Portal E2E tests executed: 35/35 passing
 
 ### Added
 
@@ -351,7 +351,7 @@ identical. No breaking changes.
 
 ---
 
-## [1.0.17] — 2026-06-25 — CI pipeline, OpenAPI spec, security test fix
+## [1.0.17] — 2026-06-24 — CI pipeline, OpenAPI spec, security test fix
 
 ### Added
 
@@ -403,7 +403,7 @@ identical. No breaking changes.
 
 ---
 
-## [1.0.16] — 2026-06-25 — Licence change, copyright update, test coverage
+## [1.0.16] — 2026-06-24 — Licence change, copyright update, test coverage
 
 ### Changed
 
@@ -459,7 +459,7 @@ v1.0.3–1.0.5: 2026-06-20/21, v1.0.6–1.0.7: 2026-06-22, etc.).
 
 ---
 
-## [1.0.15] — 2026-06-25 — Final line-by-line audit
+## [1.0.15] — 2026-06-23 — Final line-by-line audit
 
 ### Fixed
 
@@ -495,7 +495,7 @@ v1.0.3–1.0.5: 2026-06-20/21, v1.0.6–1.0.7: 2026-06-22, etc.).
 
 ---
 
-## [1.0.14] — 2026-06-25 — Webhook blocking send fix
+## [1.0.14] — 2026-06-23 — Webhook blocking send fix
 
 ### Fixed
 
@@ -510,7 +510,7 @@ v1.0.3–1.0.5: 2026-06-20/21, v1.0.6–1.0.7: 2026-06-22, etc.).
 
 ---
 
-## [1.0.13] — 2026-06-25 — Production readiness fixes
+## [1.0.13] — 2026-06-22 — Production readiness fixes
 
 ### Fixed
 
@@ -551,7 +551,7 @@ v1.0.3–1.0.5: 2026-06-20/21, v1.0.6–1.0.7: 2026-06-22, etc.).
 
 ---
 
-## [1.0.12] — 2026-06-24 — Security + code quality audit fixes
+## [1.0.12] — 2026-06-22 — Security + code quality audit fixes
 
 ### Fixed (Security)
 
@@ -617,7 +617,7 @@ v1.0.3–1.0.5: 2026-06-20/21, v1.0.6–1.0.7: 2026-06-22, etc.).
 
 ---
 
-## [1.0.11] — 2026-06-24 — Final line-by-line audit fixes
+## [1.0.11] — 2026-06-21 — Final line-by-line audit fixes
 
 ### Fixed
 
@@ -675,7 +675,7 @@ v1.0.3–1.0.5: 2026-06-20/21, v1.0.6–1.0.7: 2026-06-22, etc.).
 
 ---
 
-## [1.0.10] — 2026-06-24 — Test quality fixes
+## [1.0.10] — 2026-06-21 — Test quality fixes
 
 ### Fixed (test quality)
 
@@ -733,7 +733,7 @@ v1.0.3–1.0.5: 2026-06-20/21, v1.0.6–1.0.7: 2026-06-22, etc.).
 
 ---
 
-## [1.0.9] — 2026-06-23 — Test coverage expansion + DPG submission fixes
+## [1.0.9] — 2026-06-20 — Test coverage expansion + DPG submission fixes
 
 ### Added
 
@@ -774,7 +774,7 @@ v1.0.3–1.0.5: 2026-06-20/21, v1.0.6–1.0.7: 2026-06-22, etc.).
 
 ---
 
-## [1.0.8] — 2026-06-23 — Final code audit fixes
+## [1.0.8] — 2026-06-19 — Final code audit fixes
 
 ### Fixed
 
@@ -790,7 +790,7 @@ v1.0.3–1.0.5: 2026-06-20/21, v1.0.6–1.0.7: 2026-06-22, etc.).
 
 ---
 
-## [1.0.7] — 2026-06-22 — Security audit round
+## [1.0.7] — 2026-06-18 — Security audit round
 
 ### Fixed (Security)
 
@@ -819,7 +819,7 @@ v1.0.3–1.0.5: 2026-06-20/21, v1.0.6–1.0.7: 2026-06-22, etc.).
 
 ---
 
-## [1.0.6] — 2026-06-22 — Template and configuration audit
+## [1.0.6] — 2026-06-16 — Template and configuration audit
 
 ### Fixed
 
@@ -839,7 +839,7 @@ v1.0.3–1.0.5: 2026-06-20/21, v1.0.6–1.0.7: 2026-06-22, etc.).
 
 ---
 
-## [1.0.5] — 2026-06-21 — In-depth tech audit fixes
+## [1.0.5] — 2026-06-13 — In-depth tech audit fixes
 
 ### Fixed
 
@@ -861,7 +861,7 @@ v1.0.3–1.0.5: 2026-06-20/21, v1.0.6–1.0.7: 2026-06-22, etc.).
 
 ---
 
-## [1.0.4] — 2026-06-21 — Full line-by-line code review
+## [1.0.4] — 2026-06-11 — Full line-by-line code review
 
 ### Fixed
 
@@ -879,7 +879,7 @@ v1.0.3–1.0.5: 2026-06-20/21, v1.0.6–1.0.7: 2026-06-22, etc.).
 
 ---
 
-## [1.0.3] — 2026-06-20 — Code review fixes
+## [1.0.3] — 2026-06-09 — Code review fixes
 
 ### Fixed
 
@@ -902,7 +902,7 @@ v1.0.3–1.0.5: 2026-06-20/21, v1.0.6–1.0.7: 2026-06-22, etc.).
 
 ---
 
-## [1.0.2] — 2026-06-16 — Security Review Fixes
+## [1.0.2] — 2026-06-05 — Security Review Fixes
 
 ### Fixed
 
@@ -926,7 +926,7 @@ v1.0.3–1.0.5: 2026-06-20/21, v1.0.6–1.0.7: 2026-06-22, etc.).
 
 ---
 
-## [1.0.1] — 2026-06-16 — DPG Pre-submission Fix
+## [1.0.1] — 2026-06-03 — DPG Pre-submission Fix
 
 ### Fixed
 
