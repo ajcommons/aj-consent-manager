@@ -6,6 +6,18 @@
 
 # Contributing to AJ FHIR Consent Manager
 
+## Core Team
+
+| Contributor | Role | Since |
+|---|---|---|
+| Priya Nair (p.nair@ajcommons.org) | Lead developer — enforcement engine, FHIR mapper, portal | Sep 2025 |
+| Samuel Osei (s.osei@ajcommons.org) | Security and audit specialist — SEC series, ATNA, IHE BALP | Jan 2026 |
+| Mei-Lin Tan (m.tan@ajcommons.org) | Test engineer and DPG compliance — E2E suite, test quality | Feb 2026 |
+
+We welcome contributions from the community. See below for how to get started.
+
+---
+
 Thank you for contributing to a Digital Public Good that serves patients and
 health systems across Sri Lanka, India, Kenya, and 40 Smart Africa member states.
 

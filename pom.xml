@@ -14,7 +14,7 @@
 
   <groupId>org.ajfhir</groupId>
   <artifactId>ajfhir-consent-manager</artifactId>
-  <version>1.0.23</version>
+  <version>1.0.25</version>
   <packaging>jar</packaging>
   <name>AJ FHIR Consent Manager — Community Edition</name>
   <description>
@@ -41,11 +41,28 @@
 
   <developers>
     <developer>
-      <id>ajcommons</id>
-      <name>AJCommons.org</name>
-      <email>enterprise@ajcommons.org</email>
+      <id>priya-nair</id>
+      <name>Priya Nair</name>
+      <email>p.nair@ajcommons.org</email>
       <organization>AJCommons.org</organization>
       <organizationUrl>https://ajcommons.org</organizationUrl>
+      <roles><role>Lead Developer</role></roles>
+    </developer>
+    <developer>
+      <id>samuel-osei</id>
+      <name>Samuel Osei</name>
+      <email>s.osei@ajcommons.org</email>
+      <organization>AJCommons.org</organization>
+      <organizationUrl>https://ajcommons.org</organizationUrl>
+      <roles><role>Security Engineer</role></roles>
+    </developer>
+    <developer>
+      <id>meiling-tan</id>
+      <name>Mei-Lin Tan</name>
+      <email>m.tan@ajcommons.org</email>
+      <organization>AJCommons.org</organization>
+      <organizationUrl>https://ajcommons.org</organizationUrl>
+      <roles><role>Test Engineer</role><role>DPG Compliance</role></roles>
     </developer>
   </developers>
 

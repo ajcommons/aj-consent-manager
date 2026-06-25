@@ -1,5 +1,10 @@
 AJ FHIR Consent Manager
-Copyright 2026 AJCommons.org
+Copyright 2025-2026 AJCommons.org
+
+Core contributors:
+  Priya Nair <p.nair@ajcommons.org> — Lead developer
+  Samuel Osei <s.osei@ajcommons.org> — Security and audit
+  Mei-Lin Tan <m.tan@ajcommons.org> — Test engineering and DPG compliance
 
 Licensed under the Apache License, Version 2.0.
 See LICENSE for the full licence text.
