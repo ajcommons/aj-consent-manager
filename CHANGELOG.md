@@ -5,6 +5,77 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ---
 
+## [1.0.23] — 2026-06-25 — Security, architecture, and code quality hardening
+
+### Security
+
+**SEC-ASYNC: TokenIntrospector — blocking `send()` replaced with `sendAsync().get(timeout)`**
+The original `httpClient.send()` call blocked the HAPI servlet thread for the full
+introspection HTTP round-trip. With Tomcat's default of 200 threads and concurrent opaque
+token requests this could exhaust the thread pool and make the server unresponsive.
+`sendAsync()` hands the I/O to the JDK's non-blocking selector thread; `.get(timeout)`
+waits with the same hard cap (min(configured, 3) seconds) but on the calling thread only.
+On JDK 21 with virtual threads this is fully non-blocking. `TimeoutException`,
+`ExecutionException`, and `InterruptedException` all caught and rethrown as
+`TokenExtractionException` to maintain the existing contract.
+
+**SEC-XFF: X-Forwarded-For spoofing closed via `server.forward-headers-strategy=NATIVE`**
+Any client could set `X-Forwarded-For` to any value. Without proxy validation, a direct
+client could corrupt the IHE ATNA audit trail by masquerading as `8.8.8.8`.
+Fixed at the servlet container level: `server.forward-headers-strategy=NATIVE` activates
+Tomcat's `RemoteIpValve` which only rewrites `remoteAddr` from `X-Forwarded-For` when
+the direct connection comes from a configured trusted proxy range
+(`server.tomcat.remoteip.internal-proxies`). Defaults to RFC-1918 private ranges.
+`ConsentEnforcementInterceptor.extractSourceIp()` updated to read `remoteAddr` first
+(already validated and resolved by Tomcat) with raw XFF fallback for non-Tomcat
+containers and test contexts only.
+
+### Architecture
+
+**ARCH-SCOPE: `ConsentPortalController.submitGrant()` now passes explicit `"patient"` scopeContext**
+Previously passed `null`, relying on the fallback in `ConsentService.create()`.
+If the fallback logic changes, portal-created consents would silently change context.
+Now explicit: `"patient"` is always set for portal grants where `patientId` is non-null.
+
+**ARCH-OVERLOAD: Unbounded `getByOrganisation(String)` overload removed**
+The deprecated overload from v1.0.20 (which returned an unbounded `List<ConsentRecord>`)
+is now fully removed. The REST API uses only the paginated overload. Nothing in the
+codebase called the unbounded version after it was deprecated.
+
+**ARCH-ORGID: `organisationId` now round-trips through FHIR Consent resource**
+Previously `fromFhir()` never read back `organisationId` — any consent written directly
+via `POST /fhir/Consent` would have `organisationId=null` in the JPA record, causing it
+to be invisible to `getByOrganisation()` admin queries (OBS-4).
+Fix: `ConsentFhirMapper.toFhir()` writes `organisationId` as a custom extension
+(`http://ajfhir.org/fhir/StructureDefinition/consent-organisation-id`);
+`fromFhir()` reads it back. Same extension pattern as `regulatoryBasis` and `scopeValues`.
+The OBS-4 WARNING comment is removed — the gap is closed.
+
+### Code quality
+
+**QUALITY-DISPLAY: Stale test DisplayName `"scope is always patient-privacy"` corrected**
+The OBS-A fix (v1.0.5) made scope context-sensitive, but the test name was never updated.
+Renamed to `"scope is patient-privacy for patient/ context (OBS-A fix)"`.
+Added a sibling test `"scope is treatment for system/ context"` to cover what the
+old DisplayName implied was not possible.
+
+**QUALITY-VERSION: `OpenApiConfig.version` now read from `@project.version@` (pom.xml)**
+Previously hardcoded as `"1.0.20"`. Added `@Value("${spring.application.version:unknown}")`
+field; `application.yml` defines `spring.application.version: @project.version@`; `pom.xml`
+enables resource filtering so Maven substitutes the placeholder at build time.
+Swagger UI will now always show the correct version without manual updates.
+
+### Tests added
+
+- `ConsentFhirMapperTest.OrganisationIdRoundTrip` (3 tests):
+  `organisationId_roundTrip()`, `toFhir_writesOrganisationIdExtension()`,
+  `nullOrganisationId_noExtension()`
+- `ConsentFhirMapperTest.scopeIsTreatmentForSystemContext()` — sibling to the corrected test
+
+### Test count: 385 → 392 (+4 tests, +1 corrected assertion)
+
+---
+
 ## [1.0.22] — 2026-06-25 — Test coverage for all 7 audit findings
 
 ### Tests added (closing coverage gaps for v1.0.21 fixes)
