@@ -1,0 +1,40 @@
+# Dependabot configuration — keeps dependencies up to date automatically.
+# Creates PRs weekly for Maven and GitHub Actions updates.
+# Copyright 2026 AJCommons.org — Apache License 2.0
+
+version: 2
+updates:
+
+  - package-ecosystem: maven
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: "UTC"
+    open-pull-requests-limit: 5
+    reviewers:
+      - khrani007
+    assignees:
+      - jamwalakriti5
+    commit-message:
+      prefix: "chore(deps)"
+    labels:
+      - dependencies
+      - java
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: "UTC"
+    open-pull-requests-limit: 3
+    reviewers:
+      - jamwalakriti5
+    commit-message:
+      prefix: "chore(ci)"
+    labels:
+      - dependencies
+      - ci

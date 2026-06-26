@@ -11,6 +11,15 @@
 
 ---
 
+## Response Timeline
+
+| Stage | Target |
+|---|---|
+| Acknowledgement | Within 48 hours |
+| Initial assessment | Within 5 business days |
+| Fix — critical (CVSS ≥ 9.0) | Within 30 days |
+| CVE assignment | Requested for CVSS ≥ 7.0 |
+
 ## Reporting a vulnerability
 
 **Do not open a public GitHub issue for security vulnerabilities.**

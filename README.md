@@ -356,6 +356,13 @@ Full mapping: see [CONSENT_MULTI_COUNTRY_BLUEPRINT_MAPPING.md](docs/) in release
 
 ---
 
+## Community
+
+- **Discussions:** https://github.com/AKHester-Technologies/ajfhir-consent-manager/discussions
+- **Issues:** https://github.com/AKHester-Technologies/ajfhir-consent-manager/issues
+- **Contributors:** [CONTRIBUTORS.md](CONTRIBUTORS.md)
+- **Mailing list:** community@ajcommons.org
+
 ## Licence
 
 Apache License 2.0 — see [LICENSE](LICENSE) and [COPYING.LESSER](COPYING.LESSER)
